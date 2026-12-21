@@ -72,6 +72,23 @@
     .file-meta svg { color: var(--accent); flex: 0 0 auto; }
     .audio-player { width: 100%; height: 34px; margin-top: 10px; accent-color: var(--accent); }
     .lyrics-help { color: var(--muted); font: 10px var(--mono); line-height: 1.55; margin: 0 0 10px; }
+    .lyrics-search { display: grid; gap: 8px; margin: 0 0 12px; }
+    .lyrics-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .lyrics-fields label { display: grid; gap: 5px; color: var(--muted); font: 9px var(--mono); }
+    .lyrics-fields input { min-width: 0; width: 100%; border: 1px solid var(--line); background: #121512; color: var(--text); padding: 9px; font: 10px var(--mono); }
+    .lyrics-fields input::placeholder { color: #70776b; }
+    .lyrics-search-button { min-height: 32px; border: 1px solid #485044; background: var(--panel-raised); color: var(--text); font: 10px var(--mono); cursor: pointer; }
+    .lyrics-search-button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+    .lyrics-search-button:disabled { opacity: .5; cursor: wait; }
+    .lyrics-results { display: grid; gap: 6px; max-height: 150px; overflow-y: auto; margin: 0 0 10px; }
+    .lyrics-results[hidden] { display: none; }
+    .lyrics-result { display: grid; gap: 3px; width: 100%; border: 1px solid var(--line); background: #121512; color: var(--text); padding: 9px; text-align: left; cursor: pointer; }
+    .lyrics-result:hover:not(:disabled) { border-color: var(--accent); }
+    .lyrics-result:disabled { opacity: .55; cursor: wait; }
+    .lyrics-result strong { font: 10px var(--mono); }
+    .lyrics-result span { color: var(--muted); font: 9px/1.45 var(--mono); }
+    .lyrics-source { color: var(--muted); font: 9px/1.5 var(--mono); margin: 0 0 10px; }
+    .lyrics-source a { color: var(--accent); }
     textarea {
       display: block; width: 100%; min-height: 140px; resize: vertical; border: 1px solid var(--line); border-radius: 0;
       background: #121512; color: var(--text); padding: 12px; font: 11px/1.75 var(--mono); outline: none;
@@ -112,6 +129,7 @@
       box-shadow: 0 5px 22px rgba(0,0,0,.24); font: 9px/1.35 var(--mono); text-align: center; overflow-wrap: anywhere; backdrop-filter: blur(7px);
       transform: translate(-50%, -50%); animation: drift 6s ease-in-out infinite; animation-delay: var(--delay); opacity: .92;
     }
+    .lyric-chip.is-active { color: var(--accent); border-color: rgba(var(--accent-rgb), .72); box-shadow: 0 0 18px rgba(var(--accent-rgb), .2); }
     @keyframes drift { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
     .stage-footer { min-height: 48px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 17px; }
     .footer-note { color: var(--muted); font: 10px var(--mono); }
@@ -158,7 +176,7 @@
   <div class="shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark" aria-hidden="true">h</span> her <small>/ portrait in sound</small></div>
-      <div class="top-note"><span class="live-dot" aria-hidden="true"></span> your files stay yours</div>
+      <div class="top-note"><span class="live-dot" aria-hidden="true"></span> image + audio stay local</div>
     </header>
 
     <section class="intro" aria-labelledby="page-title">
@@ -199,9 +217,18 @@
         </section>
 
         <section>
-          <div class="section-heading"><label for="lyricsInput">LYRICS</label><span class="section-index">03 / WORDS</span></div>
-          <p class="lyrics-help">Paste the lines you want to see. One line, one little orbit.</p>
-          <textarea id="lyricsInput" maxlength="1800" placeholder="A line you keep coming back to…&#10;another one that feels like yours…" spellcheck="false"></textarea>
+          <div class="section-heading"><h2>LYRICS</h2><span class="section-index">03 / WORDS</span></div>
+          <p class="lyrics-help">Find a track on LRCLIB, or paste your own lyrics. Synced lyrics follow playback.</p>
+          <form class="lyrics-search" id="lyricsSearchForm">
+            <div class="lyrics-fields">
+              <label for="trackInput">TRACK TITLE<input id="trackInput" name="track" type="text" maxlength="120" placeholder="Song title" required></label>
+              <label for="artistInput">ARTIST<input id="artistInput" name="artist" type="text" maxlength="120" placeholder="Artist name" required></label>
+            </div>
+            <button class="lyrics-search-button" id="lyricsSearchButton" type="submit">Find lyrics on LRCLIB</button>
+          </form>
+          <div class="lyrics-results" id="lyricsResults" aria-label="Lyrics search results" aria-live="polite" hidden></div>
+          <p class="lyrics-source">Lyrics provided by <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">LRCLIB</a>. Search sends only the title and artist.</p>
+          <textarea id="lyricsInput" aria-label="Lyrics (editable)" placeholder="Search for a track above, or paste lyrics here…" spellcheck="false"></textarea>
           <div class="range-row"><label for="densityInput">PORTRAIT DETAIL</label><span><output id="densityValue">78</output> columns</span></div>
           <input id="densityInput" type="range" min="48" max="112" value="78" aria-label="ASCII portrait detail">
         </section>
@@ -241,13 +268,18 @@
     </main>
 
     <p class="status" id="status" role="status" aria-live="polite"></p>
-    <footer class="bottom-note"><span>YOUR PHOTO, AUDIO &amp; LYRICS NEVER LEAVE THIS DEVICE.</span><span>Made for the songs that feel like somewhere.</span></footer>
+    <footer class="bottom-note"><span>YOUR PHOTO &amp; AUDIO STAY ON THIS DEVICE. TRACK SEARCHES GO TO LRCLIB.</span><span>Made for the songs that feel like somewhere.</span></footer>
   </div>
 
   <script>
     (() => {
       const imageInput = document.querySelector('#imageInput');
       const audioInput = document.querySelector('#audioInput');
+      const trackInput = document.querySelector('#trackInput');
+      const artistInput = document.querySelector('#artistInput');
+      const lyricsSearchForm = document.querySelector('#lyricsSearchForm');
+      const lyricsSearchButton = document.querySelector('#lyricsSearchButton');
+      const lyricsResults = document.querySelector('#lyricsResults');
       const lyricsInput = document.querySelector('#lyricsInput');
       const densityInput = document.querySelector('#densityInput');
       const densityValue = document.querySelector('#densityValue');
@@ -268,6 +300,11 @@
       let asciiText = '';
       let imageBaseName = 'portrait';
       let audioUrl = '';
+      let selectedImage = null;
+      let syncedLyrics = [];
+      let lyricsAreSynced = false;
+      let lyricsRequestController = null;
+      let lastOrbitKey = '';
       let renderVersion = 0;
 
       function announce(message, isError = false) {
@@ -275,13 +312,41 @@
         status.dataset.error = String(isError);
       }
 
-      function renderLyrics() {
-        const lines = lyricsInput.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, orbitPoints.length);
+      function currentSyncedLyricIndex() {
+        let low = 0;
+        let high = syncedLyrics.length - 1;
+        let active = -1;
+        while (low <= high) {
+          const middle = Math.floor((low + high) / 2);
+          if (syncedLyrics[middle].time <= audioPlayer.currentTime) {
+            active = middle;
+            low = middle + 1;
+          } else {
+            high = middle - 1;
+          }
+        }
+        return active;
+      }
+
+      function renderLyrics(force = true) {
+        const activeIndex = lyricsAreSynced ? currentSyncedLyricIndex() : -1;
+        const maxStart = Math.max(0, syncedLyrics.length - orbitPoints.length);
+        const start = lyricsAreSynced && activeIndex >= 0
+          ? Math.max(0, Math.min(activeIndex - Math.floor(orbitPoints.length / 2), maxStart))
+          : 0;
+        const lines = lyricsAreSynced
+          ? syncedLyrics.slice(start, start + orbitPoints.length).map(line => line.text)
+          : lyricsInput.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, orbitPoints.length);
+        const orbitKey = `${lyricsAreSynced}:${start}:${activeIndex}:${lines.join('\n')}`;
+        if (!force && orbitKey === lastOrbitKey) return;
+        lastOrbitKey = orbitKey;
         lyricsOrbit.replaceChildren();
         lines.forEach((line, index) => {
           const chip = document.createElement('span');
+          const absoluteIndex = lyricsAreSynced ? start + index : index;
           const [x, y] = orbitPoints[index];
           chip.className = 'lyric-chip';
+          if (absoluteIndex === activeIndex) chip.classList.add('is-active');
           chip.textContent = line;
           chip.style.left = `${x}%`;
           chip.style.top = `${y}%`;
@@ -289,6 +354,124 @@
           lyricsOrbit.append(chip);
         });
         lineCount.textContent = `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`;
+      }
+
+      function parseSyncedLyrics(source) {
+        return source.split(/\r?\n/).flatMap(line => {
+          const timestamps = [...line.matchAll(/\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+          const text = line.replace(/\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g, '').trim();
+          if (!text || timestamps.length === 0) return [];
+          return timestamps.map((stamp) => ({
+            time: Number(stamp[1]) * 60 + Number(stamp[2]) + Number((stamp[3] || '').padEnd(3, '0') || 0) / 1000,
+            text
+          }));
+        }).sort((a, b) => a.time - b.time);
+      }
+
+      async function requestLyrics(url) {
+        if (lyricsRequestController) lyricsRequestController.abort();
+        const controller = new AbortController();
+        lyricsRequestController = controller;
+        let timedOut = false;
+        const timeout = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, 15000);
+        try {
+          const response = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal
+          });
+          if (!response.ok) {
+            if (response.status === 404) throw new Error('No lyrics were found for that track.');
+            throw new Error(`LRCLIB returned an error (${response.status}). Please try again.`);
+          }
+          try {
+            return await response.json();
+          } catch {
+            throw new Error('LRCLIB returned unreadable data. Please try again.');
+          }
+        } catch (error) {
+          if (timedOut) throw new Error('Lyrics lookup timed out. Check your connection and try again.');
+          throw error;
+        } finally {
+          clearTimeout(timeout);
+          if (lyricsRequestController === controller) lyricsRequestController = null;
+        }
+      }
+
+      async function loadTrackLyrics(track, button) {
+        if (!Number.isSafeInteger(Number(track.id)) || Number(track.id) <= 0) {
+          announce('This LRCLIB result has an invalid track ID.', true);
+          return;
+        }
+        lyricsResults.querySelectorAll('button').forEach(result => { result.disabled = true; });
+        if (button) button.textContent = 'Loading lyrics…';
+        announce(`Loading lyrics for ${track.trackName || 'this track'}…`);
+        try {
+          const record = await requestLyrics(`https://lrclib.net/api/get/${encodeURIComponent(track.id)}`);
+          const timedLines = parseSyncedLyrics(record.syncedLyrics || '');
+          const lyrics = (record.plainLyrics || timedLines.map(line => line.text).join('\n')).trim();
+          if (!lyrics) throw new Error('LRCLIB has no lyrics available for that track.');
+          syncedLyrics = timedLines;
+          lyricsAreSynced = timedLines.length > 0;
+          lyricsInput.value = lyrics;
+          lastOrbitKey = '';
+          lyricsResults.hidden = true;
+          lyricsResults.replaceChildren();
+          renderLyrics();
+          announce(lyricsAreSynced ? 'Synced lyrics loaded. Play the matching song to follow along.' : 'Lyrics loaded. This track has no synced timing data.');
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          lyricsResults.querySelectorAll('button').forEach(result => { result.disabled = false; });
+          if (button) button.textContent = `${track.trackName || 'Track'} · try again`;
+          announce(error.message || 'Could not load lyrics from LRCLIB.', true);
+        }
+      }
+
+      async function searchLyrics(event) {
+        event.preventDefault();
+        const title = trackInput.value.trim();
+        const artist = artistInput.value.trim();
+        if (!title || !artist) {
+          announce('Enter both a track title and artist to search.', true);
+          return;
+        }
+        const query = new URLSearchParams({ track_name: title, artist_name: artist });
+        lyricsSearchButton.disabled = true;
+        lyricsSearchButton.textContent = 'Searching…';
+        lyricsResults.hidden = false;
+        lyricsResults.replaceChildren();
+        announce('Searching LRCLIB…');
+        try {
+          const results = await requestLyrics(`https://lrclib.net/api/v2/search?${query}`);
+          if (!Array.isArray(results)) throw new Error('LRCLIB returned an unexpected response. Please try again.');
+          if (results.length === 0) {
+            lyricsResults.hidden = true;
+            announce('No matches found. Check the title and artist, or paste lyrics instead.', true);
+            return;
+          }
+          results.slice(0, 8).forEach(track => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'lyrics-result';
+            const titleLine = document.createElement('strong');
+            titleLine.textContent = track.trackName || 'Untitled track';
+            const details = document.createElement('span');
+            const duration = Number.isFinite(Number(track.duration)) ? ` · ${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, '0')}` : '';
+            details.textContent = `${track.artistName || 'Unknown artist'}${track.albumName ? ` · ${track.albumName}` : ''}${duration}`;
+            button.append(titleLine, details);
+            button.addEventListener('click', () => loadTrackLyrics(track, button));
+            lyricsResults.append(button);
+          });
+          announce(`${Math.min(results.length, 8)} matching track${results.length === 1 ? '' : 's'} found. Choose the correct version.`);
+        } catch (error) {
+          lyricsResults.hidden = true;
+          if (error.name !== 'AbortError') announce(error.message || 'Could not search LRCLIB. You can paste lyrics instead.', true);
+        } finally {
+          lyricsSearchButton.disabled = false;
+          lyricsSearchButton.textContent = 'Find lyrics on LRCLIB';
+        }
       }
 
       function setFileMeta(containerId, nameId, fileName) {
@@ -308,6 +491,7 @@
           imageInput.value = '';
           return;
         }
+        selectedImage = file;
         const version = ++renderVersion;
         announce('Making your portrait…');
         try {
@@ -336,8 +520,8 @@
               let row = '';
               for (let x = 0; x < columns; x++) {
                 const pixel = (y * columns + x) * 4;
-                const brightness = (pixels[pixel] * .2126 + pixels[pixel + 1] * .7152 + pixels[pixel + 2] * .0722) / 255;
-                row += charset[Math.min(charset.length - 1, Math.floor(brightness * (charset.length - 1)))];
+                const darkness = 1 - (pixels[pixel] * .2126 + pixels[pixel + 1] * .7152 + pixels[pixel + 2] * .0722) / 255;
+                row += charset[Math.min(charset.length - 1, Math.floor(darkness * (charset.length - 1)))];
               }
               output.push(row);
             }
@@ -362,9 +546,16 @@
       imageInput.addEventListener('change', () => loadImage(imageInput.files[0]));
       densityInput.addEventListener('input', () => {
         densityValue.value = densityInput.value;
-        if (imageInput.files[0]) loadImage(imageInput.files[0]);
+        if (selectedImage) loadImage(selectedImage);
       });
-      lyricsInput.addEventListener('input', renderLyrics);
+      lyricsSearchForm.addEventListener('submit', searchLyrics);
+      lyricsInput.addEventListener('input', () => {
+        lyricsAreSynced = false;
+        syncedLyrics = [];
+        lastOrbitKey = '';
+        renderLyrics();
+      });
+      audioPlayer.addEventListener('timeupdate', () => renderLyrics(false));
       toneSelect.addEventListener('change', () => { stage.dataset.tone = toneSelect.value; });
 
       for (const eventName of ['dragenter', 'dragover']) {
@@ -397,6 +588,7 @@
         audioPlayer.hidden = false;
         audioPlayer.load();
         setFileMeta('audioMeta', 'audioName', file.name);
+        if (!trackInput.value.trim()) trackInput.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
         announce(`Ready to play · ${file.name}`);
       });
 
