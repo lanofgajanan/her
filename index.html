@@ -22,6 +22,7 @@
         <button data-panel="photo" data-icon="image">Photo</button>
         <button data-panel="lyrics" data-icon="pen">Lyrics</button>
         <button data-panel="audio" data-icon="music">Audio</button>
+        <button data-panel="design" data-icon="adjust">Style</button>
         <button data-panel="save" data-icon="download" class="accent">
           Export
         </button>
@@ -40,7 +41,7 @@
       <section class="player" aria-label="Audio player">
         <button id="track" data-panel="audio">
           <img alt="" /><span
-            ><strong id="title">In Your Orbit</strong
+            ><strong id="title">One More Stop</strong
             ><small id="artist">her. original</small></span
           >
         </button>
@@ -82,8 +83,19 @@
           Choose photo
         </button>
         <input type="file" accept="image/*" id="picture" hidden />
+        <label class="shape"
+          >Edge fade<select id="shape">
+            <option value="round">Round</option>
+            <option value="square">Square</option>
+          </select></label
+        >
         <label
-          >Detail<input id="detail" type="range" min="65" max="210" value="132"
+          >Character density<input
+            id="detail"
+            type="range"
+            min="65"
+            max="210"
+            value="132"
         /></label>
         <label
           >Brightness<input
@@ -94,49 +106,57 @@
             value="110"
         /></label>
         <label
-          >Zoom<input id="zoom" type="range" min="60" max="240" value="100"
-        /></label>
-        <label
-          >Horizontal position<input
-            id="x"
+          >Contrast<input
+            id="contrast"
             type="range"
-            min="-75"
-            max="75"
-            value="0"
+            min="40"
+            max="200"
+            value="100"
         /></label>
-        <label
-          >Vertical position<input
-            id="y"
-            type="range"
-            min="-75"
-            max="75"
-            value="0"
-        /></label>
+        <details>
+          <summary>Crop and position</summary>
+          <label
+            >Zoom<input id="zoom" type="range" min="60" max="240" value="100"
+          /></label>
+          <label
+            >Horizontal position<input
+              id="x"
+              type="range"
+              min="-75"
+              max="75"
+              value="0"
+          /></label>
+          <label
+            >Vertical position<input
+              id="y"
+              type="range"
+              min="-75"
+              max="75"
+              value="0"
+          /></label>
+        </details>
         <button id="reset">Reset adjustments</button>
       </section>
       <section id="lyrics">
         <h2>Lyrics</h2>
-        <details>
-          <summary>Search LRCLIB</summary>
-          <form id="search">
-            <input
-              required
-              id="trackInput"
-              placeholder="Song title"
-              aria-label="Song title"
-            /><input
-              required
-              id="artistInput"
-              placeholder="Artist"
-              aria-label="Artist"
-            /><button id="lyricsSearchButton">Find lyrics on LRCLIB</button>
-          </form>
-          <div id="lyricsResults"></div>
-        </details>
+        <form id="search">
+          <input
+            required
+            type="search"
+            id="trackInput"
+            placeholder="Song title or title and artist"
+            aria-label="Song title or title and artist"
+            maxlength="160"
+          />
+          <button id="lyricsSearchButton">Search</button>
+        </form>
+        <small>Searches Apple Music and LRCLIB</small>
+        <output id="searchStatus" role="status"></output>
+        <div id="lyricsResults"></div>
         <label
           >Plain lyrics or timestamped LRC<textarea
             id="words"
-            rows="9"
+            rows="6"
             placeholder="Paste your lyrics here"
           ></textarea>
         </label>
@@ -154,6 +174,84 @@
         </p>
         <button id="demo">Use original music and lyrics</button>
       </section>
+      <section id="design">
+        <h2>Style</h2>
+        <form id="styles">
+          <div class="presets">
+            <button type="button" data-look="note">Note</button>
+            <button type="button" data-look="midnight">Midnight</button>
+            <button type="button" data-look="sepia">Sepia</button>
+          </div>
+          <label class="shape"
+            >Lyrics font<select id="font">
+              <option value="Cormorant, serif">Cormorant italic</option>
+              <option value="Caveat, cursive">Handwritten</option>
+              <option value="Georgia, serif">Serif</option>
+              <option value="Arial, sans-serif">Sans serif</option>
+              <option value="monospace">Typewriter</option>
+            </select></label
+          >
+          <div class="swatches">
+            <label>Lyrics<input type="color" id="ink" value="#eee7eb" /></label>
+            <label
+              >Active line<input type="color" id="highlight" value="#ffabc6"
+            /></label>
+            <label
+              >Background<input type="color" id="paper" value="#080809"
+            /></label>
+          </div>
+          <label
+            >Text size<input
+              type="range"
+              id="typeSize"
+              min="65"
+              max="140"
+              value="100"
+          /></label>
+          <label
+            >Line spacing<input
+              type="range"
+              id="spacing"
+              min="75"
+              max="115"
+              value="100"
+          /></label>
+          <details>
+            <summary>Composition</summary>
+            <label class="shape"
+              >Lyrics<select id="layout">
+                <option value="orbit">Orbit</option>
+                <option value="auto">Classic</option>
+                <option value="sides">Left and right</option>
+                <option value="stack">Above and below</option>
+                <option value="solo">Current line only</option>
+              </select></label
+            >
+            <label class="shape"
+              >Tilt<select id="tilt">
+                <option value="curve">Angled</option>
+                <option value="straight">Level</option>
+              </select></label
+            >
+            <label
+              >Portrait size<input
+                type="range"
+                id="portraitSize"
+                min="55"
+                max="110"
+                value="100"
+            /></label>
+            <label class="check"
+              ><input type="checkbox" id="underline" checked />Underline current
+              line</label
+            >
+            <label class="check"
+              ><input type="checkbox" id="stars" checked />Stars</label
+            >
+          </details>
+          <button type="button" id="resetStyle">Reset style</button>
+        </form>
+      </section>
       <section id="save">
         <h2>Export</h2>
         <label
@@ -164,6 +262,14 @@
             <option value="story">Story · 2160 × 3840</option>
           </select></label
         >
+        <label
+          >Outer margin<input
+            type="range"
+            id="margin"
+            min="0"
+            max="25"
+            value="0"
+        /></label>
         <button id="png" data-icon="download" class="accent">Save PNG</button>
         <button id="copy">Copy ASCII portrait</button
         ><button id="txt">Save portrait as .txt</button>

@@ -1,4 +1,8 @@
 @font-face {
+  font-family: Cormorant;
+  src: url(cormorant-italic.ttf);
+}
+@font-face {
   font-family: Caveat;
   src: url(caveat.ttf);
 }
@@ -243,10 +247,10 @@ dialog {
 dialog::backdrop {
   background: #0009;
 }
-dialog:has(#photo:not([hidden])) {
+dialog:has(:is(#photo, #design, #save):not([hidden])) {
   margin-right: 2vw;
 }
-dialog:has(#photo:not([hidden]))::backdrop {
+dialog:has(:is(#photo, #design, #save):not([hidden]))::backdrop {
   background: transparent;
 }
 #close {
@@ -302,14 +306,67 @@ summary,
 output {
   color: var(--pink);
 }
-.lyrics-result {
-  height: auto;
-  flex-direction: column;
-  gap: 3px;
+
+.shape,
+#search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shape select {
+  width: auto;
+  flex: 1;
+  margin: 0;
+}
+#search input {
+  min-width: 0;
+  cursor: text;
+  font-size: 16px;
+}
+#search button {
+  width: auto;
+  padding: 0 16px;
 }
 #lyricsResults {
-  max-height: 170px;
+  max-height: min(244px, 32vh);
   overflow: auto;
+}
+#lyricsResults:not(:empty) {
+  margin-top: 12px;
+  border-block: 1px solid var(--line);
+}
+.lyrics-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  height: 60px;
+  gap: 4px 8px;
+  padding: 8px;
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+.lyrics-result:hover,
+.lyrics-result:focus-visible {
+  background: #ffffff0a;
+}
+.lyrics-result span,
+.lyrics-result strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyrics-result span {
+  font-size: 13px;
+  color: #bdb7bc;
+}
+.lyrics-result time {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.lyrics-result:disabled {
+  opacity: 0.6;
 }
 @media (max-width: 850px) {
   .player {
@@ -385,15 +442,15 @@ output {
     right: 4%;
     bottom: 100%;
   }
-  dialog:has(#photo:not([hidden])) {
+  dialog:has(:is(#photo, #design, #save):not([hidden])) {
     margin: auto auto 0;
   }
-  body:has(dialog[open] #photo:not([hidden])) main {
+  body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
     position: fixed;
     inset: 0 0 55% 0;
     min-height: 0;
   }
-  dialog:has(#photo:not([hidden])) {
+  dialog:has(:is(#photo, #design, #save):not([hidden])) {
     max-height: 55svh;
   }
 }
@@ -421,28 +478,29 @@ output {
   }
 }
 @media (min-width: 851px) {
-  body:has(dialog[open] #photo:not([hidden])) main {
+  body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
     margin-right: 430px;
   }
 }
 @media (min-width: 681px) and (max-width: 850px) {
-  body:has(dialog[open] #photo:not([hidden])) main {
+  body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
     margin-right: 46vw;
   }
-  dialog:has(#photo:not([hidden])) {
+  dialog:has(:is(#photo, #design, #save):not([hidden])) {
     width: 43vw;
   }
 }
-body:has(dialog[open] #photo:not([hidden])) :is(header, footer) {
+body:has(dialog[open] :is(#photo, #design, #save):not([hidden]))
+  :is(header, footer) {
   visibility: hidden;
 }
-body:has(dialog[open] #photo:not([hidden])) main {
+body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
   position: fixed;
   inset: 0;
   min-height: 0;
 }
 @media (max-width: 680px) and (orientation: portrait) {
-  body:has(dialog[open] #photo:not([hidden])) main {
+  body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
     bottom: 55%;
   }
   #photo label {
@@ -453,10 +511,115 @@ body:has(dialog[open] #photo:not([hidden])) main {
   }
 }
 @media (max-width: 680px) and (orientation: landscape) {
-  body:has(dialog[open] #photo:not([hidden])) main {
+  body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
     right: 48vw;
   }
-  dialog:has(#photo:not([hidden])) {
+  dialog:has(:is(#photo, #design, #save):not([hidden])) {
     width: 46vw;
   }
+}
+
+.presets,
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+.swatches label {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+}
+.swatches input {
+  height: 40px;
+  padding: 4px;
+}
+.presets button {
+  padding: 4px;
+}
+[data-look="midnight"] {
+  background: #101827;
+  color: #70d6c6;
+}
+[data-look="sepia"] {
+  background: #211912;
+  color: #f2b66d;
+}
+[data-look="note"] {
+  color: var(--pink);
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+}
+details {
+  margin: 16px 0;
+}
+summary {
+  padding: 8px 0;
+}
+dialog {
+  max-height: 92svh;
+}
+dialog section {
+  max-height: calc(92svh - 60px);
+  overflow: auto;
+}
+dialog h2 {
+  position: sticky;
+  top: 0;
+  background: #19181b;
+  z-index: 1;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+#close {
+  z-index: 2;
+  background: #19181b;
+}
+body.plain {
+  background-image: none;
+}
+body:has(dialog[open] #save:not([hidden])) main {
+  background: #303033;
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  dialog:has(:is(#photo, #design, #save):not([hidden])) section {
+    max-height: calc(55svh - 44px);
+  }
+  dialog {
+    padding: 20px;
+  }
+  #styles label {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 370px) {
+  header {
+    padding: 0 2%;
+  }
+  h1 svg {
+    display: none;
+  }
+  nav {
+    gap: 2px;
+  }
+}
+
+.lightPaper header,
+.lightPaper #focus {
+  color: #18151a;
+}
+.lightPaper nav button:not(.accent):hover {
+  background: #0001;
+  color: inherit;
+}
+.lightPaper h1 span,
+.lightPaper h1 svg {
+  color: #9a224b;
+  stroke: currentColor;
 }

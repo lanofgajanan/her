@@ -1,4 +1,6 @@
 const icons = {
+  adjust:
+    "M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
   image:
     "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2 M3 17l6-6 5 5 3-3 4 4 M16 7a1.5 1.5 0 1 0 .01 0",
   pen: "M12 20H4V4h10 M9 15l1-4L19 2l3 3-9 9z",
@@ -44,22 +46,22 @@ else
     .catch(() => {
       if (!audioUrl) song.src = demoUrl;
     });
-const original = `Somewhere in the quiet
-Between the stars
-I keep finding you
-In every little thing
-In the midnight blue
-And every song I sing
-The moon leans closer
-To hear your name
-I trace a constellation
-On the window pane
-If the lights go out
-And the sky falls through
-I'll be in your orbit
-Still turning to you
-When the night is over
-And the morning starts`;
+const original = `I missed my stop on purpose
+You had the window seat
+One earbud each
+Your knee against my knee
+The left one kept cutting out
+You held the wire just so
+I knew the song by heart
+I let you sing it wrong
+One more stop
+One more song
+You asked me where I lived
+I pointed back up the road
+You laughed into my sleeve
+And took your ticket out
+Three stops back
+You’d missed yours too`;
 let timed = false,
   audioUrl,
   imageUrl,
@@ -166,6 +168,8 @@ function openPanel(id) {
   $("filename").textContent = $("title").textContent;
   modal.querySelectorAll("section").forEach((s) => (s.hidden = s.id !== id));
   modal.showModal();
+  modal.querySelector("section:not([hidden])").scrollTop = 0;
+  draw();
 }
 document
   .querySelectorAll("[data-panel]")
@@ -185,7 +189,10 @@ modal.onclick = (e) => {
   )
     modal.close();
 };
-modal.onclose = () => lyricsRequestController?.abort();
+modal.onclose = () => {
+  cancelSearch();
+  draw();
+};
 $("apply").onclick = () => {
   applyLyrics(lyricsInput.value);
   modal.close();
@@ -219,7 +226,7 @@ function changeSong(file) {
   song.src = audioUrl || demoUrl;
   $("title").textContent = file
     ? file.name.replace(/\.[^.]+$/, "")
-    : "In Your Orbit";
+    : "One More Stop";
   $("artist").textContent = file ? "Local audio" : "her. original";
   if (!file) applyLyrics(original);
   modal.close();
@@ -229,9 +236,51 @@ $("sound").onchange = (e) => {
   e.target.value = "";
 };
 $("demo").onclick = () => changeSong();
+function refreshStyle() {
+  document.body.style.backgroundColor = $("paper").value;
+  const [red, green, blue] = $("paper")
+    .value.slice(1)
+    .match(/../g)
+    .map((channel) => parseInt(channel, 16));
+  document.body.classList.toggle(
+    "lightPaper",
+    0.299 * red + 0.587 * green + 0.114 * blue > 155,
+  );
+  document.body.classList.toggle("plain", !$("stars").checked);
+  draw();
+}
+$("styles").oninput = refreshStyle;
+$("resetStyle").onclick = () => {
+  $("styles").reset();
+  refreshStyle();
+};
+const looks = {
+  midnight: ["#101827", "#f2f5fa", "#70d6c6", "Arial, sans-serif"],
+  sepia: ["#211912", "#f6ebdd", "#f2b66d", "Georgia, serif"],
+};
+document.querySelectorAll("[data-look]").forEach(
+  (button) =>
+    (button.onclick = () => {
+      $("styles").reset();
+      const look = looks[button.dataset.look];
+      if (look) {
+        ["paper", "ink", "highlight", "font"].forEach(
+          (id, i) => ($(id).value = look[i]),
+        );
+        $("tilt").value = "straight";
+        $("stars").checked = false;
+        $("typeSize").value = 82;
+      }
+      refreshStyle();
+    }),
+);
+$("format").onchange = draw;
+$("margin").oninput = draw;
 const sliders = document.querySelectorAll("#photo input[type=range]");
+$("shape").onchange = rasterize;
 sliders.forEach((s) => (s.oninput = rasterize));
 $("reset").onclick = () => {
+  $("shape").value = "round";
   sliders.forEach((s) => (s.value = s.defaultValue));
   rasterize();
 };
@@ -252,7 +301,8 @@ $("picture").onchange = async (e) => {
   imageUrl = next.src;
   photo = next;
   document.querySelector("#track img").src = imageUrl;
-  $("reset").click();
+  sliders.forEach((s) => (s.value = s.defaultValue));
+  rasterize();
   modal.close();
 };
 function download(blob, name) {
@@ -264,9 +314,7 @@ function download(blob, name) {
 }
 $("png").onclick = () => {
   const canvas = document.createElement("canvas");
-  const format = $("format").value;
-  canvas.width = format === "wide" ? 3000 : 2160;
-  canvas.height = { wide: 1600, square: 2160, post: 2700, story: 3840 }[format];
+  [canvas.width, canvas.height] = exportSize();
   compose(canvas, true);
   canvas.toBlob((blob) =>
     blob
@@ -285,143 +333,136 @@ $("copy").onclick = async () => {
 $("txt").onclick = () =>
   download(new Blob([ascii], { type: "text/plain" }), "her.txt");
 const trackInput = $("trackInput"),
-  artistInput = $("artistInput"),
-  lyricsResults = $("lyricsResults"),
-  lyricsSearchButton = $("lyricsSearchButton");
-$("search").onsubmit = searchLyrics;
-async function requestLyrics(url) {
-  if (lyricsRequestController) lyricsRequestController.abort();
-  const controller = new AbortController();
-  lyricsRequestController = controller;
-  let timedOut = false;
-  const timeout = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, 15000);
-  try {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      if (response.status === 404)
-        throw new Error("No lyrics were found for that track.");
-      throw new Error(
-        `LRCLIB returned an error (${response.status}). Please try again.`,
-      );
-    }
-    try {
-      return await response.json();
-    } catch {
-      throw new Error("LRCLIB returned unreadable data. Please try again.");
-    }
-  } catch (error) {
-    if (timedOut)
-      throw new Error(
-        "Lyrics lookup timed out. Check your connection and try again.",
-      );
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-    if (lyricsRequestController === controller) lyricsRequestController = null;
-  }
-}
+  results = $("lyricsResults"),
+  searchStatus = $("searchStatus");
+const library = "https://lrclib.net/api/";
+const normalize = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 
-async function loadTrackLyrics(track, button) {
-  if (!Number.isSafeInteger(Number(track.id)) || Number(track.id) <= 0) {
-    announce("This LRCLIB result has an invalid track ID.", true);
-    return;
-  }
-  lyricsResults.querySelectorAll("button").forEach((result) => {
-    result.disabled = true;
+function cancelSearch() {
+  lyricsRequestController?.abort();
+  lyricsRequestController = null;
+  results.replaceChildren();
+  searchStatus.textContent = "";
+}
+trackInput.oninput = cancelSearch;
+async function request(url, signal, timeout = 9000) {
+  const response = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
   });
-  if (button) button.textContent = "Loading lyrics…";
-  announce(`Loading lyrics for ${track.trackName || "this track"}…`);
-  try {
-    const record = await requestLyrics(
-      `https://lrclib.net/api/get/${encodeURIComponent(track.id)}`,
-    );
-    const timedLines = parseSyncedLyrics(record.syncedLyrics || "");
-    const lyrics = (
-      record.plainLyrics || timedLines.map((line) => line.text).join("\n")
-    ).trim();
-    if (!lyrics)
-      throw new Error("LRCLIB has no lyrics available for that track.");
-    applyLyrics(timedLines.length ? record.syncedLyrics : lyrics);
-    announce(
-      timedLines.length
-        ? "Synced lyrics loaded. Play the matching song to follow along."
-        : "Lyrics loaded. This track has no synced timing data.",
-    );
-  } catch (error) {
-    if (error.name === "AbortError") return;
-    lyricsResults.querySelectorAll("button").forEach((result) => {
-      result.disabled = false;
-    });
-    if (button)
-      button.textContent = `${track.trackName || "Track"} · try again`;
-    announce(error.message || "Could not load lyrics from LRCLIB.", true);
-  }
+  if (!response.ok) throw Error("Search service unavailable");
+  return response.json();
 }
-
-async function searchLyrics(event) {
-  event.preventDefault();
-  const title = trackInput.value.trim();
-  const artist = artistInput.value.trim();
-  if (!title || !artist) {
-    announce("Enter both a track title and artist to search.", true);
-    return;
-  }
-  const query = new URLSearchParams({ track_name: title, artist_name: artist });
-  lyricsSearchButton.disabled = true;
-  lyricsSearchButton.textContent = "Searching…";
-  lyricsResults.hidden = false;
-  lyricsResults.replaceChildren();
-  announce("Searching LRCLIB…");
-  try {
-    const results = await requestLyrics(
-      `https://lrclib.net/api/v2/search?${query}`,
+function rankTracks(tracks, query) {
+  const score = (t) => {
+    const title = normalize(t.trackName);
+    return (
+      (title === query
+        ? 10
+        : query.includes(title)
+          ? 5
+          : title.startsWith(query)
+            ? 3
+            : 0) + (t.hasSyncedLyrics ? 2 : 0)
     );
-    if (!Array.isArray(results))
-      throw new Error(
-        "LRCLIB returned an unexpected response. Please try again.",
-      );
-    if (results.length === 0) {
-      lyricsResults.hidden = true;
-      announce(
-        "No matches found. Check the title and artist, or paste lyrics instead.",
-        true,
-      );
-      return;
-    }
-    results.slice(0, 8).forEach((track) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "lyrics-result";
-      const titleLine = document.createElement("strong");
-      titleLine.textContent = track.trackName || "Untitled track";
-      const details = document.createElement("span");
-      const duration = Number.isFinite(Number(track.duration))
-        ? ` · ${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, "0")}`
-        : "";
-      details.textContent = `${track.artistName || "Unknown artist"}${track.albumName ? ` · ${track.albumName}` : ""}${duration}`;
-      button.append(titleLine, details);
-      button.addEventListener("click", () => loadTrackLyrics(track, button));
-      lyricsResults.append(button);
+  };
+  const seen = new Set();
+  return tracks
+    .filter(
+      (t) =>
+        t.trackName &&
+        !t.instrumental &&
+        !(t.hasPlainLyrics === false && t.hasSyncedLyrics === false),
+    )
+    .sort((a, b) => score(b) - score(a))
+    .filter((t) => {
+      const key = normalize(t.trackName + " " + t.artistName);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
-    announce(
-      `${Math.min(results.length, 8)} matching track${results.length === 1 ? "" : "s"} found. Choose the correct version.`,
-    );
-  } catch (error) {
-    lyricsResults.hidden = true;
-    if (error.name !== "AbortError")
-      announce(
-        error.message ||
-          "Could not search LRCLIB. You can paste lyrics instead.",
-        true,
-      );
-  } finally {
-    lyricsSearchButton.disabled = false;
-    lyricsSearchButton.textContent = "Find lyrics on LRCLIB";
+}
+$("search").onsubmit = async (event) => {
+  event.preventDefault();
+  cancelSearch();
+  const q = trackInput.value.trim();
+  if (!q) return;
+  const { signal } = (lyricsRequestController = new AbortController());
+  searchStatus.textContent = "Looking for songs…";
+  const [apple, lrclib] = await Promise.allSettled([
+    request(
+      "https://itunes.apple.com/search?" +
+        new URLSearchParams({ term: q, entity: "song", limit: 16 }),
+      signal,
+      5000,
+    ),
+    request(library + "v2/search?" + new URLSearchParams({ q }), signal),
+  ]);
+  if (signal.aborted) return;
+  const songs = (apple.value?.results || []).map((t) => ({
+    trackName: t.trackName,
+    artistName: t.artistName,
+    duration: Math.round(t.trackTimeMillis / 1000),
+  }));
+  const tracks = rankTracks(
+    [...songs, ...(Array.isArray(lrclib.value) ? lrclib.value : [])],
+    normalize(q),
+  );
+  searchStatus.textContent = tracks.length
+    ? ""
+    : apple.status === "rejected" && lrclib.status === "rejected"
+      ? "Search unavailable. Try again or paste lyrics below."
+      : "No matches. Try a shorter title.";
+  for (const track of tracks.slice(0, 20)) {
+    const button = document.createElement("button");
+    button.className = "lyrics-result";
+    const title = document.createElement("strong"),
+      artist = document.createElement("span"),
+      time = document.createElement("time");
+    title.textContent = track.trackName;
+    artist.textContent = track.artistName || "Unknown artist";
+    time.textContent =
+      (track.hasSyncedLyrics ? "Synced · " : "") +
+      (track.duration ? stamp(track.duration) : "");
+    button.append(title, artist, time);
+    button.onclick = () => loadTrack(track, signal);
+    results.append(button);
+  }
+  results.scrollTop = 0;
+};
+async function loadTrack(track, signal) {
+  results.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  searchStatus.textContent = "Loading lyrics…";
+  try {
+    // Apple supplies popular title matches. Resolve those to a lyric record.
+    if (!track.id) {
+      const query = new URLSearchParams({
+        track_name: track.trackName,
+        artist_name: track.artistName,
+      });
+      const matches = await request(library + "v2/search?" + query, signal);
+      const distance = (t) => Math.abs(t.duration - track.duration);
+      track = rankTracks(
+        matches.sort((a, b) => distance(a) - distance(b)),
+        normalize(track.trackName),
+      )[0];
+    }
+    if (!Number.isSafeInteger(track?.id)) throw Error();
+    const record = await request(library + "get/" + track.id, signal);
+    if (signal.aborted) return;
+    const source = parseSyncedLyrics(record.syncedLyrics || "").length
+      ? record.syncedLyrics
+      : record.plainLyrics;
+    if (!source?.trim()) throw Error();
+    applyLyrics(source);
+    modal.close();
+  } catch {
+    if (signal.aborted) return;
+    searchStatus.textContent =
+      "Couldn’t load lyrics. Try another version or paste them below.";
+    results.querySelectorAll("button").forEach((b) => (b.disabled = false));
   }
 }
