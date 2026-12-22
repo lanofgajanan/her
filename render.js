@@ -16,16 +16,19 @@ function rasterize() {
   grid.width = cols;
   grid.height = rows;
   const sample = grid.getContext("2d");
-  const scale = $("zoom").value / 100 / Math.min(photo.width, photo.height);
-  const w = photo.width * scale,
-    h = photo.height * scale;
+  const frame = cropFrame();
+  paintCrop(frame);
   sample.imageSmoothingQuality = "high";
   sample.drawImage(
     photo,
-    cols * ((1 - w) / 2 + $("x").value / 100),
-    rows * ((1 - h) / 2 + $("y").value / 100),
-    w * cols,
-    h * rows,
+    frame.x,
+    frame.y,
+    frame.side,
+    frame.side,
+    0,
+    0,
+    cols,
+    rows,
   );
   const pixels = sample.getImageData(0, 0, cols, rows).data;
   const ctx = portrait.getContext("2d");
@@ -38,6 +41,8 @@ function rasterize() {
   const ramp = " .,:;-+i!ltfxzXYUQ08MW#%@";
   const contrast = $("contrast").value / 100;
   const gain = $("light").value / 100;
+  const feather = $("softness").value / 100;
+  const invert = document.body.classList.contains("lightPaper");
   const square = $("shape").value === "square";
   ascii = "";
   for (let y = 0; y < rows; y++) {
@@ -50,7 +55,9 @@ function rasterize() {
       const nx = Math.abs((x + 0.5) / cols - 0.5);
       const ny = Math.abs((y + 0.5) / rows - 0.5);
       const radius = square ? Math.max(nx, ny) : Math.hypot(nx, ny);
-      const fade = Math.max(0, Math.min(1, (0.5 - radius) * 11));
+      const fade = feather
+        ? Math.max(0, Math.min(1, (0.5 - radius) / feather))
+        : Number(radius <= 0.5);
       const level = Math.min(
         1,
         Math.pow(Math.max(0, (gray - 0.5) * contrast + 0.5), 0.79) *
@@ -61,7 +68,8 @@ function rasterize() {
       const char = ramp[Math.floor(level * (ramp.length - 1))];
       ascii += char;
       if (char === " ") continue;
-      const tone = Math.round(58 + 197 * Math.pow(level, 0.69));
+      const lightness = Math.round(58 + 197 * Math.pow(level, 0.69));
+      const tone = invert ? 255 - lightness : lightness;
       ctx.fillStyle = "rgb(" + [tone, tone, tone] + ")";
       ctx.fillText(char, (x + 0.5) * dx, (y + 0.5) * dy);
     }
@@ -374,48 +382,53 @@ function compose(canvas, background = false) {
   const spacing = $("spacing").value / 100;
   const compact = canvas.height >= canvas.width * 0.82;
   const width =
-    layout === "orbit"
+    layout === "duet"
       ? compact
-        ? 780
-        : 1200
-      : !stacked
-        ? 1200
-        : tall
-          ? 620
-          : 760;
+        ? 760
+        : 1340
+      : layout === "orbit"
+        ? compact
+          ? 780
+          : 1200
+        : !stacked
+          ? 1200
+          : tall
+            ? 620
+            : 760;
   const height =
-    layout === "orbit"
+    layout === "duet"
       ? compact
         ? tall
-          ? 950
-          : 800
+          ? 1060
+          : 830
         : 660
-      : !stacked
-        ? 660
-        : tall
-          ? 960
-          : 800;
+      : layout === "orbit"
+        ? compact
+          ? tall
+            ? 950
+            : 800
+          : 660
+        : !stacked
+          ? 660
+          : tall
+            ? 960
+            : 800;
   c.save();
   c.clearRect(0, 0, canvas.width, canvas.height);
   if (background) {
-    c.fillStyle = $("paper").value;
-    c.fillRect(0, 0, canvas.width, canvas.height);
-    if ($("stars").checked)
-      for (let i = 1; i < 500; i++) {
-        c.fillStyle = "rgba(255,255,255," + (0.18 + 0.16 * Math.sin(i)) + ")";
-        c.fillRect(
-          (Math.sin(i) * 0.5 + 0.5) * canvas.width,
-          (Math.sin(i * 31) * 0.5 + 0.5) * canvas.height,
-          3,
-          3,
-        );
-      }
+    sky(c, selectedSky(), $("paper").value);
+    drawAtmosphere(c, skyTime);
   }
   const scale =
     Math.min(canvas.width / width, canvas.height / height) *
     (background ? 1 - $("margin").value / 100 : 1);
   c.translate(canvas.width / 2, canvas.height / 2);
   c.scale(scale, scale);
+  if (layout === "duet") {
+    duet(c, compact, tall, background);
+    c.restore();
+    return;
+  }
   if (layout === "orbit") {
     orbit(c, compact, tall, background);
     c.restore();
@@ -520,10 +533,3 @@ function draw() {
   }
   compose(art);
 }
-new ResizeObserver(draw).observe(art);
-Promise.all([
-  document.fonts.load("32px Caveat"),
-  document.fonts.load("52px Cormorant"),
-]).then(draw);
-photo.onload = rasterize;
-photo.src = document.querySelector("#track img").src = samplePhoto;

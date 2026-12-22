@@ -114,7 +114,7 @@ function update() {
       );
   if (current !== index) {
     current = index;
-    draw();
+    animateLyrics();
   }
   $("now").textContent = stamp(t);
   $("end").textContent = stamp(duration());
@@ -168,6 +168,8 @@ function openPanel(id) {
   $("filename").textContent = $("title").textContent;
   modal.querySelectorAll("section").forEach((s) => (s.hidden = s.id !== id));
   modal.showModal();
+  if (id === "save") syncAtmosphere();
+  if (id === "photo" && photo.naturalWidth) paintCrop(cropFrame());
   modal.querySelector("section:not([hidden])").scrollTop = 0;
   draw();
 }
@@ -191,6 +193,7 @@ modal.onclick = (e) => {
 };
 modal.onclose = () => {
   cancelSearch();
+  syncAtmosphere();
   draw();
 };
 $("apply").onclick = () => {
@@ -236,8 +239,9 @@ $("sound").onchange = (e) => {
   e.target.value = "";
 };
 $("demo").onclick = () => changeSong();
-function refreshStyle() {
-  document.body.style.backgroundColor = $("paper").value;
+function refreshStyle(preservePalette = false) {
+  refreshSky();
+  const wasLight = document.body.classList.contains("lightPaper");
   const [red, green, blue] = $("paper")
     .value.slice(1)
     .match(/../g)
@@ -246,10 +250,24 @@ function refreshStyle() {
     "lightPaper",
     0.299 * red + 0.587 * green + 0.114 * blue > 155,
   );
-  document.body.classList.toggle("plain", !$("stars").checked);
+  if (wasLight !== document.body.classList.contains("lightPaper")) {
+    if (!preservePalette) {
+      $("ink").value = wasLight ? "#eee7eb" : "#201829";
+      $("highlight").value = wasLight ? "#ffabc6" : "#8f1542";
+    }
+    rasterize();
+  }
   draw();
 }
-$("styles").oninput = refreshStyle;
+$("styles").oninput = (event) => {
+  if (event.target.id === "paper") $("styles").elements.sky.value = "solid";
+  if (event.target.name === "sky" && event.target.value !== "solid") {
+    $("paper").value = skies[event.target.value][1];
+    $("stars").checked = true;
+  }
+  refreshStyle();
+  if (["motion", "layout", "font"].includes(event.target.id)) animateLyrics();
+};
 $("resetStyle").onclick = () => {
   $("styles").reset();
   refreshStyle();
@@ -269,21 +287,17 @@ document.querySelectorAll("[data-look]").forEach(
         );
         $("tilt").value = "straight";
         $("stars").checked = false;
+        $("styles").elements.sky.value = "solid";
         $("typeSize").value = 82;
       }
-      refreshStyle();
+      refreshStyle(true);
     }),
 );
 $("format").onchange = draw;
 $("margin").oninput = draw;
-const sliders = document.querySelectorAll("#photo input[type=range]");
-$("shape").onchange = rasterize;
-sliders.forEach((s) => (s.oninput = rasterize));
-$("reset").onclick = () => {
-  $("shape").value = "round";
-  sliders.forEach((s) => (s.value = s.defaultValue));
-  rasterize();
-};
+$("donePhoto").onclick = () => modal.close();
+photo.onload = () => resetCrop();
+photo.src = document.querySelector("#track img").src = samplePhoto;
 $("picture").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -301,9 +315,7 @@ $("picture").onchange = async (e) => {
   imageUrl = next.src;
   photo = next;
   document.querySelector("#track img").src = imageUrl;
-  sliders.forEach((s) => (s.value = s.defaultValue));
-  rasterize();
-  modal.close();
+  resetCrop();
 };
 function download(blob, name) {
   const a = document.createElement("a");
@@ -466,3 +478,9 @@ async function loadTrack(track, signal) {
     results.querySelectorAll("button").forEach((b) => (b.disabled = false));
   }
 }
+
+new ResizeObserver(draw).observe(art);
+Promise.all([
+  document.fonts.load("32px Caveat"),
+  document.fonts.load("52px Cormorant"),
+]).then(draw);
