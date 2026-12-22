@@ -58,7 +58,7 @@ function motionFrame(now) {
       : clampMotion((now - pixelStart) / 900);
   const activeTransition = reveal < 1 || pixels < 1;
   const passive = passiveActive();
-  if (activeTransition || !lastPassiveTick || now - lastPassiveTick >= 1000 / 28) {
+  if (activeTransition || !lastPassiveTick || now - lastPassiveTick >= 1000 / 30) {
     passiveTime = now / 1000;
     lastPassiveTick = now;
     draw();
@@ -80,43 +80,95 @@ function itemProgress(t, i, count) {
 // temporary canvas so the background and exports stay untouched.
 const tiles = document.createElement("canvas");
 tiles.width = tiles.height = 720;
-function drawSquareBlurFrame(c, cx, cy, size, breath) {
-  const half = size * 0.485;
-  const corner = size * 0.085;
-  const accent = $("highlight").value;
-  const paper = $("paper").value;
-  c.save();
-  c.translate(cx, cy);
-  // Soft blurred halo behind the square portrait edge
-  c.save();
-  c.filter = `blur(${Math.max(8, size * 0.045)}px)`;
-  c.strokeStyle = accent;
-  c.globalAlpha = 0.22 + 0.06 * breath;
-  c.lineWidth = size * 0.055;
-  c.beginPath();
-  c.roundRect(-half, -half, half * 2, half * 2, corner);
-  c.stroke();
-  c.restore();
 
-  // Frosted vignette blur along the outer square rim so ASCII edges melt smoothly
-  c.save();
-  c.filter = `blur(${Math.max(6, size * 0.032)}px)`;
-  c.strokeStyle = paper;
-  c.globalAlpha = 0.55;
-  c.lineWidth = size * 0.07;
-  c.beginPath();
-  c.roundRect(-half * 1.03, -half * 1.03, half * 2.06, half * 2.06, corner * 1.1);
-  c.stroke();
-  c.restore();
+// Pre-rendered offscreen cache for the blurred square frame so passive
+// animation never runs ctx.filter on the full-resolution canvas.
+const squareFrameCache = document.createElement("canvas");
+squareFrameCache.width = squareFrameCache.height = 640;
+let squareFrameKey = "";
+function getSquareBlurFrame(accent, paper, bounds) {
+  const b = bounds || { left: 0, right: 1, top: 0, bottom: 1 };
+  const key = [
+    accent,
+    paper,
+    b.left.toFixed(3),
+    b.right.toFixed(3),
+    b.top.toFixed(3),
+    b.bottom.toFixed(3),
+  ].join("|");
+  if (key === squareFrameKey) return squareFrameCache;
+  squareFrameKey = key;
+  const s = squareFrameCache.width;
+  const pad = s * 0.08;
+  const inner = s - pad * 2;
+  const rx = pad + b.left * inner;
+  const ry = pad + b.top * inner;
+  const rw = Math.max(inner * 0.12, (b.right - b.left) * inner);
+  const rh = Math.max(inner * 0.12, (b.bottom - b.top) * inner);
+  const corner = Math.min(rw, rh) * 0.14;
+  const ctx = squareFrameCache.getContext("2d");
+  ctx.clearRect(0, 0, s, s);
+
+  // Soft blurred accent halo around the actual photo bounds
+  ctx.save();
+  ctx.filter = "blur(18px)";
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = Math.max(12, Math.min(rw, rh) * 0.07);
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, rw, rh, corner);
+  ctx.stroke();
+  ctx.restore();
+
+  // Soft frosted paper vignette along all four edges of the photo
+  ctx.save();
+  ctx.filter = "blur(16px)";
+  ctx.strokeStyle = paper;
+  ctx.globalAlpha = 0.78;
+  ctx.lineWidth = Math.max(18, Math.min(rw, rh) * 0.12);
+  ctx.beginPath();
+  ctx.roundRect(rx - 4, ry - 4, rw + 8, rh + 8, corner);
+  ctx.stroke();
+  ctx.restore();
 
   // Subtle luminous inner glass border
-  c.strokeStyle = accent;
-  c.globalAlpha = 0.32 + 0.08 * breath;
-  c.lineWidth = 1.4;
-  c.beginPath();
-  c.roundRect(-half, -half, half * 2, half * 2, corner);
-  c.stroke();
-  c.restore();
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = 0.34;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, rw, rh, corner);
+  ctx.stroke();
+  ctx.restore();
+
+  return squareFrameCache;
+}
+
+// Small scratch canvas for word blur-in so Gaussian blur never runs on the
+// multi-megapixel main canvas.
+const blurScratch = document.createElement("canvas");
+function drawBlurredWord(c, word, x, y, size, font, color, blurPx) {
+  if (blurPx < 0.6) {
+    c.fillText(word, x, y);
+    return;
+  }
+  const pad = Math.ceil(blurPx * 2.5 + 4);
+  const metricsW = Math.ceil(c.measureText(word).width);
+  const w = Math.min(900, Math.max(8, metricsW + pad * 2));
+  const h = Math.min(300, Math.max(8, Math.ceil(size * 1.45) + pad * 2));
+  if (blurScratch.width < w) blurScratch.width = w;
+  if (blurScratch.height < h) blurScratch.height = h;
+  const ctx = blurScratch.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+  ctx.fillText(word, w / 2, h / 2);
+  ctx.restore();
+  c.drawImage(blurScratch, 0, 0, w, h, x - w / 2, y - h / 2, w, h);
 }
 
 function paintPortrait(c, x, y, size) {
@@ -139,11 +191,11 @@ function paintPortrait(c, x, y, size) {
   }
 
   const square = $("shape").value === "square";
-  let source = portrait;
+  let source = live ? portraitLive : portrait;
   if (pixels < 1 && c.canvas === art && !exporting()) {
     const layer = tiles.getContext("2d");
     layer.clearRect(0, 0, 720, 720);
-    layer.drawImage(portrait, 0, 0, 720, 720);
+    layer.drawImage(portraitLive, 0, 0, 720, 720);
     const random = starSequence(96);
     layer.fillStyle = document.body.classList.contains("lightPaper")
       ? "#313131"
@@ -165,14 +217,13 @@ function paintPortrait(c, x, y, size) {
   }
 
   if (square) {
-    c.save();
-    const clipHalf = size * 0.49;
-    c.beginPath();
-    c.roundRect(cx - clipHalf, cy - clipHalf, clipHalf * 2, clipHalf * 2, size * 0.085);
-    c.clip();
     c.drawImage(source, x, y, size, size);
+    const frame = getSquareBlurFrame($("highlight").value, $("paper").value, portraitBounds);
+    const pad = size / 0.84;
+    c.save();
+    c.globalAlpha = 0.88 + 0.12 * breath;
+    c.drawImage(frame, cx - pad / 2, cy - pad / 2, pad, pad);
     c.restore();
-    drawSquareBlurFrame(c, cx, cy, size, breath);
   } else {
     if (live) {
       glow(c, cx, cy, size * (0.52 + 0.03 * breath), $("highlight").value + "18");
@@ -220,11 +271,9 @@ function animatedGlyph(c, glyph, i, count, width, size, t, effect) {
   } else if (effect === "blur") {
     c.globalAlpha *= local;
     c.translate(0, (1 - local) * size * 0.42);
-    if (local < 1)
-      c.filter =
-        "blur(" +
-        (1 - local) * size * 0.09 * Math.abs(c.getTransform().a) +
-        "px)";
+    const blurPx = local < 0.94 ? Math.min(8, (1 - local) * size * 0.09) : 0;
+    drawBlurredWord(c, glyph, 0, 0, size, c.font, c.fillStyle, blurPx);
+    return;
   }
   c.fillText(glyph, 0, 0, Math.max(1, width * 1.1));
 }
@@ -302,12 +351,17 @@ function movingRow(c, text, x, y, size, room, progress) {
         const lift = t < 0.5 ? 1 - 2.2 * t : (t - 1) * 0.2;
         c.save();
         c.globalAlpha = t;
-        if (t < 1)
-          c.filter =
-            "blur(" +
-            (1 - t) * size * 0.13 * Math.abs(c.getTransform().a) +
-            "px)";
-        c.fillText(word, left + w / 2, lift * size * 0.42);
+        const blurPx = t < 0.94 ? Math.min(10, (1 - t) * size * 0.13) : 0;
+        drawBlurredWord(
+          c,
+          word,
+          left + w / 2,
+          lift * size * 0.42,
+          size,
+          c.font,
+          c.fillStyle,
+          blurPx,
+        );
         c.restore();
       }
       left += w;

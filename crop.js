@@ -77,7 +77,7 @@ function resetCrop() {
 $("fit").onclick = () => {
   $("area").value = 100;
   $("shape").value = "square";
-  $("softness").value = 0;
+  $("softness").value = 14;
   $("x").value = $("y").value = 50;
   rasterize();
 };

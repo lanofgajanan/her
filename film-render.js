@@ -14,7 +14,7 @@ function filmPortraitSamples(image, frame) {
 function filmPortrait(tones, edge, softness) {
   return packTones(Uint8Array.from(tones, (level, index) => {
     const fade = toneEdgeFade(index % filmColumns, Math.floor(index / filmColumns),
-      filmColumns, filmRows, edge === "square", softness);
+      filmColumns, filmRows, edge === "square", softness, tones.bounds);
     return Math.round(Math.min(1, level * fade) * 15);
   }));
 }
@@ -95,10 +95,17 @@ function filmText(c, text, center, width, height, size, family, color, progress 
         const smooth = 1 - (1 - wt) ** 3;
         c.save();
         c.globalAlpha *= smooth;
-        if (wt < 1) {
-          c.filter = `blur(${((1 - smooth) * size * 0.16).toFixed(2)}px)`;
-        }
-        c.fillText(word, left + w / 2, (1 - smooth) * size * 0.34);
+        const blurPx = wt < 0.94 ? Math.min(10, (1 - smooth) * size * 0.16) : 0;
+        drawBlurredWord(
+          c,
+          word,
+          left + w / 2,
+          (1 - smooth) * size * 0.34,
+          size,
+          c.font,
+          color,
+          blurPx,
+        );
         c.restore();
       }
       left += w;
@@ -137,6 +144,9 @@ function createFilmPainter(canvas, data, portraits) {
   const { ink, accent } = data;
   const ease = (t) => (1 - Math.cos(Math.PI * clampMotion(t))) / 2;
   const squareEdge = data.edge === "square";
+  const filmSquareFrame = squareEdge
+    ? getSquareBlurFrame(accent, data.paper, { left: 0, right: 1, top: 0, bottom: 1 })
+    : null;
   function tracePortraitBorder(radius) {
     c.beginPath();
     if (squareEdge) c.roundRect(-radius, -radius, radius * 2, radius * 2, radius * 0.15);
@@ -156,18 +166,6 @@ function createFilmPainter(canvas, data, portraits) {
     c.translate(centerX + driftX, centerY + driftY);
     const radius = diameter * 0.52;
     const shift = still ? 0 : 0.09 * Math.sin(t * 0.46);
-    if (squareEdge) {
-      // Soft blurred halo around the square frame
-      c.save();
-      c.filter = `blur(${Math.round(diameter * 0.042)}px)`;
-      c.strokeStyle = accent;
-      c.globalAlpha = 0.22 + 0.07 * breath;
-      c.lineWidth = diameter * 0.055;
-      c.beginPath();
-      c.roundRect(-radius * 0.94, -radius * 0.94, radius * 1.88, radius * 1.88, radius * 0.16);
-      c.stroke();
-      c.restore();
-    }
     if (data.stars) {
       c.save();
       if (!squareEdge) c.rotate(shift);
@@ -197,29 +195,16 @@ function createFilmPainter(canvas, data, portraits) {
     const sway = still ? 0 : 0.012 * Math.sin(t * 0.48);
     c.save();
     c.rotate(sway);
-    if (squareEdge) {
-      const clipHalf = size * 0.485;
-      c.beginPath();
-      c.roundRect(-clipHalf, -clipHalf, clipHalf * 2, clipHalf * 2, size * 0.085);
-      c.clip();
-    }
     if (mix < 1) {
       c.globalAlpha = 1 - mix;
       c.drawImage(portraits[index - 1], -size / 2, -size / 2, size, size);
     }
     c.globalAlpha = mix;
     c.drawImage(portraits[index], -size / 2, -size / 2, size, size);
-    if (squareEdge) {
-      c.save();
-      c.filter = `blur(${Math.round(size * 0.032)}px)`;
-      c.strokeStyle = data.paper;
-      c.globalAlpha = 0.55;
-      c.lineWidth = size * 0.07;
-      const half = size * 0.49;
-      c.beginPath();
-      c.roundRect(-half, -half, half * 2, half * 2, size * 0.09);
-      c.stroke();
-      c.restore();
+    if (filmSquareFrame) {
+      const pad = size / 0.84;
+      c.globalAlpha = 0.88 + 0.12 * breath;
+      c.drawImage(filmSquareFrame, -pad / 2, -pad / 2, pad, pad);
     }
     c.restore();
     c.restore();

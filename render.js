@@ -2,6 +2,9 @@ const $ = (id) => document.getElementById(id);
 const art = $("art");
 const portrait = document.createElement("canvas");
 portrait.width = portrait.height = 1500;
+const portraitLive = document.createElement("canvas");
+portraitLive.width = portraitLive.height = 720;
+let portraitBounds = { left: 0, right: 1, top: 0, bottom: 1 };
 let ascii = "",
   photo = new Image();
 let lines = [],
@@ -10,24 +13,42 @@ const uiAccent = getComputedStyle(document.documentElement)
   .getPropertyValue("--accent")
   .trim();
 
-function toneEdgeFade(x, y, cols, rows, square, feather) {
-  const nx = Math.abs((x + 0.5) / cols - 0.5);
-  const ny = Math.abs((y + 0.5) / rows - 0.5);
-  let radius;
+function toneEdgeFade(x, y, cols, rows, square, feather, bounds) {
+  const u = (x + 0.5) / cols;
+  const v = (y + 0.5) / rows;
+  const b = bounds || { left: 0, right: 1, top: 0, bottom: 1 };
+  const bw = Math.max(0.01, b.right - b.left);
+  const bh = Math.max(0.01, b.bottom - b.top);
+  const cx = (b.left + b.right) * 0.5;
+  const cy = (b.top + b.bottom) * 0.5;
   if (square) {
-    // Rounded-square SDF gives a smooth cushion edge with no harsh corner crease.
-    const corner = 0.08;
+    // Normalize against the actual visible photo bounds so wide/tall letterboxed
+    // photos blur just as softly along their top/bottom or left/right edges.
+    const nx = Math.abs(u - cx) / bw;
+    const ny = Math.abs(v - cy) / bh;
+    const corner = 0.09;
     const limit = 0.5 - corner;
     const qx = Math.max(0, nx - limit),
       qy = Math.max(0, ny - limit);
-    radius = limit + Math.hypot(qx, qy);
-  } else {
-    radius = Math.hypot(nx, ny);
+    const radius = limit + Math.hypot(qx, qy);
+    const width = Math.max(feather * 1.6, 0.16);
+    const t = Math.max(0, Math.min(1, (0.5 - radius) / width));
+    return t * t * (3 - 2 * t);
   }
-  const width = square ? Math.max(feather, 0.06) : feather;
-  if (!width) return Number(radius <= 0.5);
-  const t = Math.max(0, Math.min(1, (0.5 - radius) / width));
-  return t * t * (3 - 2 * t);
+  const radius = Math.hypot(u - 0.5, v - 0.5);
+  let fade = feather
+    ? Math.max(0, Math.min(1, (0.5 - radius) / feather))
+    : Number(radius <= 0.5);
+  fade = fade * fade * (3 - 2 * fade);
+  // Also softly feather letterboxed/pillarboxed photo boundaries in round mode.
+  if (bw < 0.999 || bh < 0.999) {
+    const edgeW = Math.max(feather * 1.4, 0.14);
+    const dx = Math.min(u - b.left, b.right - u) / (bw * edgeW);
+    const dy = Math.min(v - b.top, b.bottom - v) / (bh * edgeW);
+    const edge = Math.max(0, Math.min(1, Math.min(dx, dy)));
+    fade *= edge * edge * (3 - 2 * edge);
+  }
+  return fade;
 }
 
 function sampleTones(image, frame, cols, rows, applyEdges = true) {
@@ -54,6 +75,13 @@ function sampleTones(image, frame, cols, rows, applyEdges = true) {
   const gain = $("light").value / 100;
   const feather = $("softness").value / 100;
   const square = $("shape").value === "square";
+  const bounds = {
+    left: Math.max(0, -frame.x / frame.side),
+    right: Math.min(1, (image.naturalWidth - frame.x) / frame.side),
+    top: Math.max(0, -frame.y / frame.side),
+    bottom: Math.min(1, (image.naturalHeight - frame.y) / frame.side),
+  };
+  tones.bounds = bounds;
 
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
@@ -64,7 +92,7 @@ function sampleTones(image, frame, cols, rows, applyEdges = true) {
       const alpha = pixels[i + 3] / 255;
       const level = Math.pow(Math.max(0, (gray - 0.5) * contrast + 0.5), 0.79) * alpha * gain;
       tones[y * cols + x] = applyEdges
-        ? Math.min(1, level * toneEdgeFade(x, y, cols, rows, square, feather))
+        ? Math.min(1, level * toneEdgeFade(x, y, cols, rows, square, feather, bounds))
         : level;
     }
   }
@@ -103,13 +131,19 @@ function rasterize() {
   paintCrop(frame);
   const cols = +$("detail").value,
     rows = Math.round(cols * 0.74);
+  const sampled = sampleTones(photo, frame, cols, rows);
+  portraitBounds = sampled.bounds || { left: 0, right: 1, top: 0, bottom: 1 };
   ascii = paintTones(
     portrait,
-    sampleTones(photo, frame, cols, rows),
+    sampled,
     cols,
     rows,
     document.body.classList.contains("lightPaper"),
   );
+  const liveCtx = portraitLive.getContext("2d");
+  liveCtx.clearRect(0, 0, portraitLive.width, portraitLive.height);
+  liveCtx.imageSmoothingQuality = "high";
+  liveCtx.drawImage(portrait, 0, 0, portraitLive.width, portraitLive.height);
   draw();
 }
 
@@ -760,8 +794,9 @@ function draw() {
     compose(art, true);
     return;
   }
-  const width = Math.round(art.clientWidth * devicePixelRatio),
-    height = Math.round(art.clientHeight * devicePixelRatio);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const width = Math.round(art.clientWidth * dpr),
+    height = Math.round(art.clientHeight * dpr);
   if (art.width !== width || art.height !== height) {
     art.width = width;
     art.height = height;
