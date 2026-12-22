@@ -1,4 +1,5 @@
 const icons = {
+  ...filmIcons,
   adjust:
     "M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z",
   image:
@@ -274,6 +275,7 @@ $("resetStyle").onclick = () => {
   refreshStyle();
 };
 const looks = {
+  tide: ["#081327", "#eef5ff", "#93f5d3", "Cormorant, serif"],
   rose: ["#080809", "#eee7eb", "#ffabc6", "Cormorant, serif"],
   sepia: ["#211912", "#f6ebdd", "#f2b66d", "Georgia, serif"],
 };
@@ -286,7 +288,9 @@ document.querySelectorAll("[data-look]").forEach(
         ["paper", "ink", "highlight", "font"].forEach(
           (id, i) => ($(id).value = look[i]),
         );
-        if (button.dataset.look === "rose") {
+        if (button.dataset.look === "tide") {
+          $("styles").elements.sky.value = "deep";
+        } else if (button.dataset.look === "rose") {
           $("layout").value = "duet";
           $("styles").elements.sky.value = "original";
         } else {

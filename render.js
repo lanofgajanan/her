@@ -10,19 +10,24 @@ const uiAccent = getComputedStyle(document.documentElement)
   .getPropertyValue("--accent")
   .trim();
 
-function rasterize() {
-  if (!photo.naturalWidth) return;
-  const cols = +$("detail").value,
-    rows = Math.round(cols * 0.74);
+function toneEdgeFade(x, y, cols, rows, square, feather) {
+  const nx = Math.abs((x + 0.5) / cols - 0.5);
+  const ny = Math.abs((y + 0.5) / rows - 0.5);
+  const radius = square ? Math.max(nx, ny) : Math.hypot(nx, ny);
+  return feather
+    ? Math.max(0, Math.min(1, (0.5 - radius) / feather))
+    : Number(radius <= 0.5);
+}
+
+function sampleTones(image, frame, cols, rows, applyEdges = true) {
   const grid = document.createElement("canvas");
   grid.width = cols;
   grid.height = rows;
   const sample = grid.getContext("2d");
-  const frame = cropFrame();
-  paintCrop(frame);
+
   sample.imageSmoothingQuality = "high";
   sample.drawImage(
-    photo,
+    image,
     frame.x,
     frame.y,
     frame.side,
@@ -33,20 +38,12 @@ function rasterize() {
     rows,
   );
   const pixels = sample.getImageData(0, 0, cols, rows).data;
-  const ctx = portrait.getContext("2d");
-  ctx.clearRect(0, 0, 1500, 1500);
-  const dx = 1500 / cols,
-    dy = 1500 / rows;
-  ctx.font = "bold " + dx * 1.52 + "px monospace";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const ramp = " .,:;-+i!ltfxzXYUQ08MW#%@";
+  const tones = new Float32Array(cols * rows);
   const contrast = $("contrast").value / 100;
   const gain = $("light").value / 100;
   const feather = $("softness").value / 100;
-  const invert = document.body.classList.contains("lightPaper");
   const square = $("shape").value === "square";
-  ascii = "";
+
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const i = 4 * (y * cols + x);
@@ -54,29 +51,54 @@ function rasterize() {
         (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) /
         255;
       const alpha = pixels[i + 3] / 255;
-      const nx = Math.abs((x + 0.5) / cols - 0.5);
-      const ny = Math.abs((y + 0.5) / rows - 0.5);
-      const radius = square ? Math.max(nx, ny) : Math.hypot(nx, ny);
-      const fade = feather
-        ? Math.max(0, Math.min(1, (0.5 - radius) / feather))
-        : Number(radius <= 0.5);
-      const level = Math.min(
-        1,
-        Math.pow(Math.max(0, (gray - 0.5) * contrast + 0.5), 0.79) *
-          alpha *
-          gain *
-          fade,
-      );
+      const level = Math.pow(Math.max(0, (gray - 0.5) * contrast + 0.5), 0.79) * alpha * gain;
+      tones[y * cols + x] = applyEdges
+        ? Math.min(1, level * toneEdgeFade(x, y, cols, rows, square, feather))
+        : level;
+    }
+  }
+  return tones;
+}
+
+function paintTones(canvas, tones, cols, rows, invert, levels = 1) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.width);
+  const dx = canvas.width / cols,
+    dy = canvas.width / rows;
+  ctx.font = "bold " + dx * 1.52 + "px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const ramp = " .,:;-+i!ltfxzXYUQ08MW#%@";
+  let text = "";
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const level = tones[y * cols + x] / levels;
       const char = ramp[Math.floor(level * (ramp.length - 1))];
-      ascii += char;
+      text += char;
       if (char === " ") continue;
       const lightness = Math.round(58 + 197 * Math.pow(level, 0.69));
       const tone = invert ? 255 - lightness : lightness;
       ctx.fillStyle = "rgb(" + [tone, tone, tone] + ")";
       ctx.fillText(char, (x + 0.5) * dx, (y + 0.5) * dy);
     }
-    ascii += "\n";
+    text += "\n";
   }
+  return text;
+}
+
+function rasterize() {
+  if (!photo.naturalWidth) return;
+  const frame = cropFrame();
+  paintCrop(frame);
+  const cols = +$("detail").value,
+    rows = Math.round(cols * 0.74);
+  ascii = paintTones(
+    portrait,
+    sampleTones(photo, frame, cols, rows),
+    cols,
+    rows,
+    document.body.classList.contains("lightPaper"),
+  );
   draw();
 }
 
@@ -90,6 +112,26 @@ function star(c, x, y, s, color) {
       "M0 -1 Q.06 -.06 1 0 Q.06 .06 0 1 Q-.06 .06 -1 0 Q-.06 -.06 0 -1",
     ),
   );
+  c.restore();
+}
+function loveMark(c, x, y, color) {
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = color;
+  c.lineWidth = 1.9;
+  c.lineCap = "round";
+  c.stroke(
+    new Path2D(
+      "M0 10 C-4 4 -16 -1 -12 -8 C-9 -13 -2 -9 0 -4 C5 -14 14 -12 13 -5 Q12 1 0 10",
+    ),
+  );
+  for (const side of [-1, 1]) {
+    const grad = c.createLinearGradient(23 * side, 0, 140 * side, 0);
+    grad.addColorStop(0, color + "aa");
+    grad.addColorStop(1, color + "00");
+    c.fillStyle = grad;
+    c.fillRect(23 * side, 0, 117 * side, 1.5);
+  }
   c.restore();
 }
 function verse(c, text, x, y, width, angle, active, opacity, rowHeight = 100) {
@@ -405,6 +447,28 @@ function moonrise(c, compact, tall) {
   c.translate(0, centerY);
   if ($("stars").checked) {
     // A thin lit edge with a gap where the title sits.
+    if (selectedSky() === "dusk") {
+      glow(c, 0, 0, radius * 1.34, "#0a0716a0");
+      c.save();
+      c.lineWidth = 1;
+      for (const side of [-1, 1]) {
+        c.rotate(-0.24 * side);
+        c.strokeStyle = accent + "62";
+        c.beginPath();
+        c.ellipse(
+          0,
+          0,
+          radius + 39,
+          radius - 5,
+          side * 0.6,
+          Math.PI * (side < 0 ? 0.95 : 1.48),
+          Math.PI * (side < 0 ? 1.56 : 2.09),
+        );
+        c.stroke();
+        c.rotate(0.24 * side);
+      }
+      c.restore();
+    }
     const rim = c.createLinearGradient(0, -radius, 0, radius);
     rim.addColorStop(0, accent + "bb");
     rim.addColorStop(0.65, accent + "50");
@@ -474,7 +538,12 @@ function moonrise(c, compact, tall) {
     shine.addColorStop(0.5, accent);
     shine.addColorStop(1, accent + "00");
     c.fillStyle = shine;
-    c.fillRect(-half, y, 2 * half, 1.6);
+    if (selectedSky() === "dusk" && $("stars").checked) {
+      c.save();
+      c.globalAlpha = progress;
+      loveMark(c, 0, y + 8, accent);
+      c.restore();
+    } else c.fillRect(-half, y, 2 * half, 1.6);
   }
   c.fillStyle = ink;
   c.globalAlpha = 0.72;

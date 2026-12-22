@@ -3,12 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>her. — ASCII portraits in sound</title>
+    <title>her. — Love songs in ASCII</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' fill='%2393f5d3' font-size='24'%3E♥%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' fill='%23ffb5c7' font-size='24'%3E♥%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=film3" />
+    <link rel="stylesheet" href="film.css?v=film3" />
+    <script>
+      const herProposalCode = /^\/her\/([A-Za-z0-9]{7}|[A-Za-z0-9]{10})$/.exec(location.pathname)?.[1];
+      if (
+        herProposalCode ||
+        location.hash.startsWith("#film=")
+      )
+        document.documentElement.classList.add("watching");
+    </script>
   </head>
   <body>
     <canvas id="sky" aria-hidden="true"></canvas>
@@ -25,11 +34,13 @@
         <button data-panel="lyrics" data-icon="pen">Lyrics</button>
         <button data-panel="audio" data-icon="music">Audio</button>
         <button data-panel="design" data-icon="adjust">Style</button>
-        <button data-panel="save" data-icon="download" class="accent">
-          Export
-        </button>
       </nav>
+      <div class="actions">
+        <button data-panel="save" data-icon="download">Export</button>
+        <button id="propose" data-icon="heart" class="accent">Propose</button>
+      </div>
     </header>
+    <p id="proposalEntryStatus" role="status" hidden></p>
     <main>
       <canvas
         id="art"
@@ -88,7 +99,7 @@
         <input type="file" accept="image/*" id="picture" hidden />
         <canvas
           id="crop"
-          title="Drag to move the crop. Drag the mint dot to resize it."
+          title="Drag to move the crop. Drag the pink dot to resize it."
           width="660"
           height="344"
           aria-label="Drag the outline over your photo to position the portrait"
@@ -212,6 +223,7 @@
         <h2>Style</h2>
         <form id="styles">
           <div class="presets">
+            <button type="button" data-look="dusk">Dusk</button>
             <button type="button" data-look="tide">Tide</button>
             <button type="button" data-look="rose">Rose</button>
             <button type="button" data-look="sepia">Sepia</button>
@@ -264,12 +276,12 @@
             </select></label
           >
           <div class="swatches">
-            <label>Lyrics<input type="color" id="ink" value="#eef5ff" /></label>
+            <label>Lyrics<input type="color" id="ink" value="#fff1eb" /></label>
             <label
-              >Active line<input type="color" id="highlight" value="#93f5d3"
+              >Active line<input type="color" id="highlight" value="#ffbbca"
             /></label>
             <label
-              >Solid color<input type="color" id="paper" value="#081327"
+              >Solid color<input type="color" id="paper" value="#130e20"
             /></label>
           </div>
           <label
@@ -318,6 +330,7 @@
       </section>
       <section id="save">
         <h2>Export</h2>
+        <button id="filmExport" data-icon="film">Make a proposal video</button>
         <label
           >Image format<select id="format">
             <option value="wide">Landscape · 3000 × 1600</option>
@@ -340,11 +353,229 @@
       </section>
       <output id="status" role="status"></output>
     </dialog>
-    <script src="sample.js"></script>
-    <script src="render.js"></script>
-    <script src="duet.js"></script>
-    <script src="sky.js"></script>
-    <script src="crop.js"></script>
-    <script src="app.js"></script>
+    <dialog id="studio" aria-labelledby="studioTitle">
+      <div class="studioHead">
+        <h2 id="studioTitle">Propose</h2>
+        <button
+          id="exitStudio"
+          data-icon="close"
+          aria-label="Close proposal editor"
+        ></button>
+      </div>
+      <div class="studioBody">
+        <div class="preview">
+          <canvas
+            id="film"
+            width="720"
+            height="1280"
+            role="img"
+            aria-label="Proposal film"
+            aria-live="polite"
+          ></canvas>
+          <div id="transport">
+            <button
+              id="preview"
+              data-icon="play"
+              aria-label="Play film"
+            ></button>
+            <input
+              id="scrub"
+              type="range"
+              min="0"
+              step="0.01"
+              value="0"
+              aria-label="Film position"
+            />
+            <time id="filmTime"></time>
+          </div>
+        </div>
+        <div id="editor">
+          <form id="letter">
+            <div class="pair">
+              <label
+                >For<input
+                  id="recipient"
+                  maxlength="32"
+                  placeholder="Their name"
+                  autocomplete="off"
+                  required
+              /></label>
+              <label
+                >From<input
+                  id="sender"
+                  maxlength="32"
+                  placeholder="Your name"
+                  autocomplete="off"
+                  required
+              /></label>
+            </div>
+            <label
+              >Opening note<textarea
+                id="note"
+                rows="2"
+                maxlength="160"
+                placeholder="That day we missed our stop…"
+              ></textarea>
+            </label>
+            <label
+              >Final question<input
+                id="question"
+                maxlength="100"
+                value="Will you marry me?"
+                required
+            /></label>
+            <div class="filmRow">Portraits <span id="photoCount"></span></div>
+            <div id="strip"></div>
+            <input id="album" type="file" accept="image/*" multiple hidden />
+            <div class="pair">
+              <label for="filmEdge">Portrait edge
+                <select id="filmEdge">
+                  <option value="round">Round blur</option>
+                  <option value="square">Square blur</option>
+                </select>
+              </label>
+              <label for="filmSoftness">Edge softness
+                <input id="filmSoftness" type="range" min="0" max="35" value="9" />
+              </label>
+            </div>
+            <div class="pair">
+              <label
+                >Length<select id="length">
+                  <option value="15">15 seconds</option>
+                  <option value="30" selected>30 seconds</option>
+                  <option value="60">60 seconds</option>
+                </select></label
+              >
+              <label
+                >Format<select id="ratio">
+                  <option value="story">Story · 9:16</option>
+                  <option value="square">Square · 1:1</option>
+                  <option value="wide">Wide · 16:9</option>
+                </select></label
+              >
+            </div>
+            <details id="soundOptions">
+              <summary>Lyrics &amp; sound</summary>
+              <label class="check"
+                ><input id="includeLyrics" type="checkbox" checked />Show
+                current lyrics</label
+              >
+              <label class="check"
+                ><input id="music" type="checkbox" checked /><span
+                  id="soundtrack"
+                ></span
+              ></label>
+              <label
+                >Start at <span id="startStamp"></span
+                ><input id="offset" type="range" min="0" step=".1" value="0"
+              /></label>
+              <p>
+                Change the track, lyrics or style in the main editor. Your draft
+                stays here until you reload.
+              </p>
+            </details>
+          </form>
+          <p id="songHint"></p>
+          <label class="proposalPassword" for="proposalPassword">Link password</label>
+          <input id="proposalPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" />
+          <div id="delivery">
+            <button id="createLink" class="accent" data-icon="link">
+              Create link
+            </button>
+            <button id="makeVideo" data-icon="download">Save video</button>
+          </div>
+          <div id="linkResult" hidden>
+            <input id="filmUrl" aria-label="Film link" readonly />
+            <div class="pair">
+              <button id="copyLink" data-icon="link">Copy link</button>
+              <button id="shareLink" data-icon="send">Share</button>
+            </div>
+            <p id="linkHint"></p>
+          </div>
+          <button id="cancelVideo" hidden>Cancel recording</button>
+          <output id="filmStatus" role="status"></output>
+          <p class="privacy">
+            You can have one active link. Compressed photos and the selected audio are stored privately for 100 days. Share the password separately and save a video before the link expires.
+          </p>
+          <div class="pair" id="proposalAccount">
+            <button id="myProposals" type="button">My proposals</button>
+            <button id="proposalSignOut" type="button">Sign out</button>
+          </div>
+          <section id="proposalLibrary" aria-labelledby="proposalLibraryTitle" hidden>
+            <h3 id="proposalLibraryTitle">My proposals</h3>
+            <p>Open a proposal and save the video before its expiry date.</p>
+            <ul id="proposalList"></ul>
+          </section>
+        </div>
+        <div id="invitation" hidden>
+          <svg id="envelope" viewBox="0 0 280 160" aria-hidden="true">
+            <g transform="rotate(-8 140 80)">
+              <rect
+                x="63"
+                y="34"
+                width="154"
+                height="95"
+                rx="8"
+                fill="#321f35"
+              />
+              <path d="M66 126l56-49m92 49-56-49" stroke-opacity=".65" />
+              <path d="M65 38l70 50q5 4 10 0l70-50" fill="#492840" />
+              <circle cx="140" cy="84" r="20" fill="#f2adbb" stroke="#ffdde3" />
+              <path
+                d="M140 93c-19-12-7-23 0-13 7-11 19 1 0 13Z"
+                stroke="#6c2946"
+                fill="#83354a"
+              />
+            </g>
+            <path
+              d="M40 23q0 15 12 15-12 0-12 15 0-15-12-15 12 0 12-15M240 96q0 17 13 17-13 0-13 17 0-17-13-17 13 0 13-17M250 52q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7"
+              fill="#ffdcbb"
+              stroke="none"
+            />
+          </svg>
+          <span id="address"></span>
+          <form id="unlockProposal" hidden>
+            <label for="viewPassword">Proposal password</label>
+            <input id="viewPassword" type="password" minlength="8" maxlength="128" required autocomplete="current-password" />
+            <button id="unlockButton" class="accent" type="submit">Open proposal</button>
+          </form>
+          <button id="watch" class="accent" data-icon="play">Watch film</button>
+          <p id="watchHint" role="status"></p>
+        </div>
+        <div id="answer" hidden>
+          <label for="reply">Your reply</label>
+          <textarea
+            id="reply"
+            maxlength="500"
+            rows="3"
+            placeholder="Write back in your own words…"
+          ></textarea>
+          <button id="sendReply" data-icon="send" class="accent">
+            Share reply
+          </button>
+          <button id="copyReply" data-icon="link">Copy reply</button>
+          <p id="replyHint" role="status">
+            Choose where to send your reply. Nothing is sent automatically.
+          </p>
+          <button id="replay" data-icon="replay">Watch again</button>
+          <button id="saveReceived" data-icon="download">Save video</button>
+          <output id="receivedStatus" role="status"></output>
+          <button id="moreProposal" type="button" aria-expanded="false" aria-controls="moreProposalNotice">Want more proposals?</button>
+          <p id="moreProposalNotice" role="status" hidden>Be loyal u **……**</p>
+        </div>
+      </div>
+    </dialog>
+    <script src="sample.js?v=film4"></script>
+    <script src="film-icons.js?v=film3"></script>
+    <script src="render.js?v=film4"></script>
+    <script src="duet.js?v=film3"></script>
+    <script src="sky.js?v=film3"></script>
+    <script src="crop.js?v=film3"></script>
+    <script src="app.js?v=film3"></script>
+    <script src="film-codec.js?v=film3"></script>
+    <script src="recorder.js?v=film3"></script>
+    <script src="film-render.js?v=film4"></script>
+    <script src="build/proposal-client.js?v=2"></script>
+    <script src="film.js?v=film5"></script>
   </body>
 </html>

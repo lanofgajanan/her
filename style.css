@@ -11,12 +11,12 @@
 }
 :root {
   color-scheme: dark;
-  --accent: #93f5d3;
-  --panel: #111c31;
-  --muted: #b9c9df;
+  --accent: #ffbbca;
+  --panel: #211927;
+  --muted: #d6c7da;
   --line: #ffffff20;
-  background: #081327;
-  color: #f1f6ff;
+  background: #130e20;
+  color: #fff4ef;
   font:
     15px Arial,
     sans-serif;
@@ -39,7 +39,8 @@ footer,
   align-items: center;
 }
 header {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   padding: 0 4%;
 }
 h1 {
@@ -101,15 +102,42 @@ nav button {
 }
 .accent {
   background: var(--accent);
-  color: #06231f;
+  color: #311826;
   font-weight: 600;
 }
-nav .accent {
-  margin-left: 13px;
-  padding: 0 21px;
+.actions {
+  display: flex;
+  gap: 12px;
+  justify-self: end;
 }
+.actions button {
+  padding: 0 18px;
+}
+.actions button:first-child {
+  border: 1px solid #ffdeec40;
+}
+.actions svg {
+  width: 17px;
+}
+#propose {
+  box-shadow: 0 0 28px #fe82851a;
+}
+nav svg {
+  color: var(--accent);
+}
+.lightPaper nav svg {
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+[hidden] {
+  display: none !important;
+}
+
 .accent:hover {
-  background: #c6ffeb;
+  background: #ffdae2;
   color: black;
 }
 main {
@@ -133,7 +161,11 @@ footer {
   padding: 14px 22px 14px 14px;
   border: 1px solid var(--line);
   border-radius: 24px;
-  background: #0e1b32f2;
+  background: linear-gradient(100deg, #372331e8, #211929e8 54%, #292039ed);
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 8px 42px #0e05163d;
+  backdrop-filter: blur(16px);
   gap: 24px;
   width: min(760px, 80vw);
 }
@@ -177,12 +209,12 @@ small {
 }
 #play {
   background: var(--accent);
-  color: black;
+  color: #331821;
   width: 46px;
   height: 46px;
 }
 #play:hover {
-  background: #c6ffeb;
+  background: #ffdae2;
 }
 .controls svg {
   fill: currentColor;
@@ -277,7 +309,7 @@ textarea {
   margin: 6px 0;
 }
 select {
-  background: #1a2941;
+  background: #2b2236;
 }
 input,
 summary {
@@ -400,8 +432,7 @@ output {
     width: 26px;
     margin-left: 5px;
   }
-  nav button,
-  nav .accent {
+  nav button {
     font-size: 11px;
     gap: 4px;
     flex-direction: column;
@@ -411,9 +442,7 @@ output {
     height: 46px;
     border-radius: 13px;
   }
-  nav .accent {
-    width: 52px;
-  }
+
   .player {
     width: 92vw;
     display: grid;
@@ -547,6 +576,10 @@ body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
   color: #f2b66d;
 }
 [data-look="tide"] {
+  color: #93f5d3;
+  background: #081327;
+}
+[data-look="dusk"] {
   color: var(--accent);
 }
 .check {
@@ -626,7 +659,7 @@ body:has(dialog[open] #save:not([hidden])) main {
 #crop {
   display: block;
   width: 100%;
-  background: #060d19;
+  background: #160e19;
   border-radius: 12px;
   touch-action: none;
   cursor: grab;
@@ -822,8 +855,7 @@ button {
   min-width: 44px;
 }
 @media (max-width: 680px) and (orientation: portrait) {
-  nav button,
-  nav .accent {
+  nav button {
     font-size: 12px;
   }
   .player {
@@ -865,5 +897,103 @@ button {
 @media (max-width: 365px) and (orientation: portrait) {
   #track img {
     display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  header {
+    grid-template-columns: auto 1fr auto;
+    padding: 0 2.8%;
+  }
+  nav {
+    justify-content: center;
+    gap: 2px;
+  }
+  nav button {
+    padding: 0 11px;
+  }
+  .actions {
+    gap: 8px;
+  }
+  .actions button {
+    padding: 0 13px;
+  }
+}
+@media (max-width: 815px) {
+  h1 {
+    font-size: 40px;
+  }
+  h1 svg {
+    width: 27px;
+  }
+  nav button {
+    padding: 0 7px;
+    gap: 6px;
+  }
+  .actions button {
+    padding: 0 10px;
+    gap: 6px;
+  }
+}
+@media (max-width: 725px) and (orientation: portrait) {
+  body {
+    grid-template-rows: 118px 1fr 138px;
+  }
+  header {
+    padding: 6px 5vw 0;
+    grid-template-columns: 1fr auto;
+  }
+  .actions button {
+    font-size: 13px;
+    padding: 0 13px;
+  }
+  nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: space-around;
+    border-bottom: 1px solid #ffcede20;
+  }
+  nav button {
+    flex-direction: row;
+    width: auto;
+    gap: 6px;
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  nav svg {
+    width: 16px;
+  }
+  #focus {
+    bottom: 95%;
+  }
+}
+@media (max-width: 725px) and (orientation: landscape) {
+  h1 svg,
+  nav svg,
+  .actions button:first-child svg {
+    display: none;
+  }
+  nav button,
+  .actions button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 420px) and (orientation: landscape) {
+  h1 {
+    font-size: 26px;
+  }
+  .actions svg {
+    display: none;
+  }
+  .actions button,
+  nav button {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+}
+@media (max-width: 355px) {
+  .actions button {
+    padding: 0 9px;
   }
 }

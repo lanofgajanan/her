@@ -10,6 +10,7 @@ function starSequence(seed) {
   };
 }
 const skies = {
+  dusk: ["Dusk", "#130e20"],
   original: ["Original", "#080809"],
   deep: ["Starfield", "#081327"],
   crescent: ["Crescent", "#100e21"],
@@ -68,7 +69,57 @@ function nebula(c, w, h) {
   }
   c.drawImage(cloud, 0, 0, w, h);
 }
-function sky(c, theme, paper, thumb = false) {
+// A band of rose light and a few fine meteor trails around the portrait.
+function dusk(c, w, h, unit, thumb) {
+  glow(c, w * 0.08, h * 0.8, w * 0.62 + h * 0.24, "#80355290");
+  glow(c, w * 0.94, h * 0.17, w * 0.56 + h * 0.4, "#55387b91");
+  glow(c, w * 0.5, h * 0.42, Math.min(w, h) * 0.52, "#c361682d");
+  const rand = starSequence(715);
+  for (let i = 0; i < (thumb ? 80 : 2200); i++) {
+    const x = rand(),
+      y = 0.84 - x * 0.68 + (rand() + rand() + rand() - 1.5) * 0.32;
+    const r = rand() ** 3;
+    c.fillStyle = i % 3 ? "#ffc2ac" : "#ebcaff";
+    c.globalAlpha = 0.12 + r * 0.36;
+    c.fillRect(x * w, y * h, (0.5 + r) * unit, (0.5 + r) * unit);
+  }
+  c.globalAlpha = 1;
+  for (const [x, y, size, tail] of [
+    [0.116, 0.32, 6, 147],
+    [0.19, 0.25, 3, 73],
+    [0.88, w < h ? 0.61 : 0.7, 7, 174],
+    [0.82, w < h ? 0.65 : 0.77, 3, 68],
+    [0.287, 0.77, 5, 0],
+    [0.093, 0.61, 4, 0],
+    [0.76, 0.206, 7, 0],
+    [0.918, 0.41, 4, 0],
+    [0.24, 0.53, 3, 0],
+    [0.689, 0.84, 4, 0],
+    [0.33, 0.165, 4, 0],
+    [0.06, 0.73, 3, 0],
+  ]) {
+    c.save();
+    c.translate(x * w, y * h);
+    c.scale(unit, unit);
+    if (tail) {
+      c.rotate(-0.52);
+      const streak = c.createLinearGradient(0, 0, tail, 0);
+      streak.addColorStop(0, "#ffdbbaea");
+      streak.addColorStop(1, "#ffabbb00");
+      c.fillStyle = streak;
+      c.beginPath();
+      c.moveTo(0, -0.94);
+      c.lineTo(tail, 0);
+      c.lineTo(0, 0.94);
+      c.fill();
+      c.rotate(0.52);
+    }
+    glow(c, 0, 0, size * 5, "#ffac8b6a");
+    star(c, 0, 0, size * (thumb ? 4 : 1.5), "#ffe3c9");
+    c.restore();
+  }
+}
+function sky(c, theme, paper, thumb = false, stars = $("stars").checked) {
   const w = c.canvas.width,
     h = c.canvas.height;
   const unit = Math.min(w, h) / 850;
@@ -77,13 +128,11 @@ function sky(c, theme, paper, thumb = false) {
   c.fillStyle =
     theme === "solid" || theme === "original" ? paper : skies[theme][1];
   c.fillRect(0, 0, w, h);
-  if (
-    theme === "solid" ||
-    (theme === "original" && !thumb && !$("stars").checked)
-  ) {
+  if (theme === "solid" || (theme === "original" && !thumb && !stars)) {
     c.restore();
     return;
   }
+  if (theme === "dusk") dusk(c, w, h, unit, thumb);
   if (theme === "deep") {
     glow(c, 0.78 * w, 0.18 * h, Math.max(w, h) * 0.65, "#27336faf");
     glow(c, 0.14 * w, 0.77 * h, Math.max(w, h) * 0.62, "#08637094");
@@ -224,7 +273,7 @@ for (const [id, [label]] of Object.entries(skies)) {
   radio.type = "radio";
   radio.name = "sky";
   radio.value = id;
-  radio.defaultChecked = id === "deep";
+  radio.defaultChecked = id === "dusk";
   const preview = document.createElement("canvas");
   preview.width = 180;
   preview.height = 78;
