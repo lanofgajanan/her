@@ -230,7 +230,11 @@ function verse(c, text, x, y, width, angle, active, opacity, rowHeight = 100) {
 }
 
 // Sample in arc length so letters keep their spacing around the tight ends.
+const ellipseCache = new Map();
 function ellipsePath(rx, ry, front) {
+  const key = `${rx}|${ry.toFixed(2)}|${front ? 1 : 0}`;
+  const cached = ellipseCache.get(key);
+  if (cached) return cached;
   const points = [];
   let distance = 0;
   for (let i = 0; i <= 480; i++) {
@@ -265,7 +269,10 @@ function ellipsePath(rx, ry, front) {
       angle: a.angle + t * (b.angle - a.angle),
     };
   }
-  return { length: distance, at };
+  const result = { length: distance, at };
+  if (ellipseCache.size > 24) ellipseCache.clear();
+  ellipseCache.set(key, result);
+  return result;
 }
 
 const graphemes =
@@ -298,9 +305,11 @@ function arcText(c, path, text, center, room, size, active) {
   const fit = Math.min(1, room / Math.max(length, 1));
   const span = length * fit;
   let s = center - span / 2;
-  c.shadowColor = $("paper").value;
-  c.shadowBlur = 5 * c.getTransform().a;
   const progress = active ? previewProgress(c) : 1;
+  if (progress >= 1) {
+    c.shadowColor = $("paper").value;
+    c.shadowBlur = 5 * Math.abs(c.getTransform().a);
+  }
   const effect = $("motion").value;
   glyphs.forEach((glyph, i) => {
     const step = widths[i] * fit;
@@ -327,9 +336,18 @@ function arcText(c, path, text, center, room, size, active) {
   c.restore();
   return span;
 }
+const orbitBackCache = document.createElement("canvas");
+const orbitFrontCache = document.createElement("canvas");
+let orbitBackKey = "",
+  orbitFrontKey = "",
+  orbitDimmerKey = "",
+  orbitDimmerPath = null;
+
 function orbit(c, compact, tall, background) {
   const ink = $("ink").value,
-    accent = $("highlight").value;
+    accent = $("highlight").value,
+    paper = $("paper").value,
+    font = $("font").value;
   const spacing = $("spacing").value / 100;
   const factor = $("typeSize").value / 100;
   const rx = compact ? 334 : 531;
@@ -342,92 +360,81 @@ function orbit(c, compact, tall, background) {
   const lyric = (i) => lines[(current + i + n) % n].text;
   const center = front.length / 2;
   const rim = compact ? 39 : 42;
+  const underline = $("underline").checked;
+  const showStars = $("stars").checked;
+  const live = c.canvas === art && !background && !exporting();
+  const progress = live ? previewProgress(c) : 1;
   // Give longer verses the full foreground arc instead of squeezing in five lines.
   c.save();
-  c.font = "30px " + $("font").value;
+  c.font = "30px " + font;
   const sparse =
     compact ||
     n < 4 ||
     c.measureText(lyric(0)).width > front.length * 0.42 ||
     [-1, 1].some((i) => c.measureText(lyric(i)).width > front.length * 0.33);
   c.restore();
-  function rule(path, start, end, offset, color, alpha, weight) {
-    c.save();
-    c.strokeStyle = color;
-    c.globalAlpha = alpha;
-    c.lineWidth = weight;
-    c.beginPath();
-    for (let i = 0; i <= 180; i++) {
-      const p = path.at(start + ((end - start) * i) / 180);
-      c.lineTo(
+  function rule(ctx, path, start, end, offset, color, alpha, weight) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = weight;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const p = path.at(start + ((end - start) * i) / 120);
+      ctx.lineTo(
         p.x - offset * Math.sin(p.angle),
         p.y + offset * Math.cos(p.angle),
       );
     }
-    c.stroke();
-    c.restore();
+    ctx.stroke();
+    ctx.restore();
   }
-  c.save();
-  c.rotate(tilt);
-  if (n) {
-    const backRoom = back.length * (compact ? 0.419 : 0.227);
-    const start = back.length * (compact ? 0.265 : 0.147);
-    const secondary = (compact ? 36 : 30) * factor;
-    c.globalAlpha = 0.74;
-    if (n >= (sparse ? 3 : 4))
-      arcText(
-        c,
-        back,
-        lyric(sparse ? -1 : -2),
-        start,
-        backRoom,
-        secondary,
-        false,
-      );
-    if (n >= (sparse ? 2 : 5))
-      arcText(
-        c,
-        back,
-        lyric(sparse ? 1 : 2),
-        back.length - start,
-        backRoom,
-        secondary,
-        false,
-      );
-    c.globalAlpha = 1;
-    if (compact) rule(back, 0, back.length, -rim, ink, 0.32, 1);
-    else {
-      // Leave the far edge behind the head, out of the ASCII highlights.
-      rule(back, 0, back.length * 0.31, -rim, ink, 0.32, 1);
-      rule(back, back.length * 0.69, back.length, -rim, ink, 0.32, 1);
+  function paintBack(ctx) {
+    ctx.save();
+    ctx.rotate(tilt);
+    if (n) {
+      const backRoom = back.length * (compact ? 0.419 : 0.227);
+      const start = back.length * (compact ? 0.265 : 0.147);
+      const secondary = (compact ? 36 : 30) * factor;
+      ctx.globalAlpha = 0.74;
+      if (n >= (sparse ? 3 : 4))
+        arcText(
+          ctx,
+          back,
+          lyric(sparse ? -1 : -2),
+          start,
+          backRoom,
+          secondary,
+          false,
+        );
+      if (n >= (sparse ? 2 : 5))
+        arcText(
+          ctx,
+          back,
+          lyric(sparse ? 1 : 2),
+          back.length - start,
+          backRoom,
+          secondary,
+          false,
+        );
+      ctx.globalAlpha = 1;
+      if (compact) rule(ctx, back, 0, back.length, -rim, ink, 0.32, 1);
+      else {
+        // Leave the far edge behind the head, out of the ASCII highlights.
+        rule(ctx, back, 0, back.length * 0.31, -rim, ink, 0.32, 1);
+        rule(ctx, back, back.length * 0.69, back.length, -rim, ink, 0.32, 1);
+      }
     }
+    ctx.restore();
   }
-  c.rotate(-tilt);
-  c.imageSmoothingQuality = "high";
-  paintPortrait(c, -size / 2, -size / 2 - (compact ? 0 : 27), size);
-  c.rotate(tilt);
-  if (n) {
+  function paintFront(ctx) {
+    if (!n) return;
+    ctx.save();
+    ctx.rotate(tilt);
     const activeWidth = front.length * (sparse ? 0.78 : 0.49);
     const activeSize = Math.min(70, (compact ? 58 : 60) * factor);
-    // Dim only the part of the portrait directly under the foreground lettering.
-    if (!compact) {
-      c.save();
-      c.globalCompositeOperation = "destination-out";
-      if (background) c.globalCompositeOperation = "source-over";
-      for (const width of [94, 72, 52])
-        rule(
-          front,
-          center - 315,
-          center + 315,
-          0,
-          $("paper").value,
-          0.38,
-          width,
-        );
-      c.restore();
-    }
     const span = arcText(
-      c,
+      ctx,
       front,
       lyric(0),
       center,
@@ -436,10 +443,10 @@ function orbit(c, compact, tall, background) {
       true,
     );
     const sideSpace = center - span / 2;
-    c.globalAlpha = 0.86;
+    ctx.globalAlpha = 0.86;
     if (!sparse && n >= 3)
       arcText(
-        c,
+        ctx,
         front,
         lyric(-1),
         sideSpace * 0.48,
@@ -449,7 +456,7 @@ function orbit(c, compact, tall, background) {
       );
     if (!sparse && n >= 2)
       arcText(
-        c,
+        ctx,
         front,
         lyric(1),
         front.length - sideSpace * 0.48,
@@ -457,22 +464,107 @@ function orbit(c, compact, tall, background) {
         30 * factor,
         false,
       );
-    c.globalAlpha = 1;
-    const underline = $("underline").checked;
+    ctx.globalAlpha = 1;
     const inset = underline ? span * 0.5 : 0;
-    rule(front, 0, center - inset, rim, ink, 0.32, 1);
-    rule(front, center + inset, front.length, rim, ink, 0.32, 1);
+    rule(ctx, front, 0, center - inset, rim, ink, 0.32, 1);
+    rule(ctx, front, center + inset, front.length, rim, ink, 0.32, 1);
     if (underline)
-      rule(front, center - inset, center + inset, rim, accent, 0.95, 1.8);
-    if ($("stars").checked) {
+      rule(ctx, front, center - inset, center + inset, rim, accent, 0.95, 1.8);
+    if (showStars) {
       for (const s of [sideSpace - 24, front.length - sideSpace + 24]) {
         const p = front.at(s);
-        star(c, p.x, p.y, 12, accent);
+        star(ctx, p.x, p.y, 12, accent);
       }
-      for (const sign of [-1, 1]) star(c, sign * (rx + rim), 0, 11, ink);
+      for (const sign of [-1, 1]) star(ctx, sign * (rx + rim), 0, 11, ink);
     }
+    ctx.restore();
   }
-  c.restore();
+
+  const cw = (compact ? 780 : 1200) + 120;
+  const ch = (compact ? (tall ? 950 : 800) : 660) + 120;
+  const cacheScale = live ? Math.min(1.6, Math.max(0.5, Math.abs(c.getTransform().a))) : 1;
+  const baseKey = [
+    compact,
+    tall,
+    current,
+    n,
+    n ? lyric(0) : "",
+    n > 1 ? lyric(1) : "",
+    n > 2 ? lyric(-1) : "",
+    ink,
+    accent,
+    paper,
+    font,
+    spacing,
+    factor,
+    tilt,
+    underline,
+    showStars,
+    cacheScale.toFixed(2),
+  ].join("|");
+
+  if (live) {
+    if (orbitBackKey !== baseKey) {
+      orbitBackKey = baseKey;
+      orbitBackCache.width = Math.round(cw * cacheScale);
+      orbitBackCache.height = Math.round(ch * cacheScale);
+      const bctx = orbitBackCache.getContext("2d");
+      bctx.clearRect(0, 0, orbitBackCache.width, orbitBackCache.height);
+      bctx.save();
+      bctx.translate(orbitBackCache.width / 2, orbitBackCache.height / 2);
+      bctx.scale(cacheScale, cacheScale);
+      paintBack(bctx);
+      bctx.restore();
+    }
+    c.drawImage(orbitBackCache, -cw / 2, -ch / 2, cw, ch);
+  } else {
+    paintBack(c);
+  }
+
+  c.imageSmoothingQuality = live ? "medium" : "high";
+  paintPortrait(c, -size / 2, -size / 2 - (compact ? 0 : 27), size);
+
+  if (n && !compact) {
+    const dimmerKey = `${rx}|${ry.toFixed(2)}`;
+    if (orbitDimmerKey !== dimmerKey) {
+      orbitDimmerKey = dimmerKey;
+      orbitDimmerPath = new Path2D();
+      for (let i = 0; i <= 80; i++) {
+        const p = front.at(center - 315 + (630 * i) / 80);
+        if (i === 0) orbitDimmerPath.moveTo(p.x, p.y);
+        else orbitDimmerPath.lineTo(p.x, p.y);
+      }
+    }
+    // Dim only the part of the portrait directly under the foreground lettering.
+    c.save();
+    c.rotate(tilt);
+    c.globalCompositeOperation = background ? "source-over" : "destination-out";
+    c.strokeStyle = paper;
+    c.globalAlpha = 0.38;
+    for (const width of [94, 72, 52]) {
+      c.lineWidth = width;
+      c.stroke(orbitDimmerPath);
+    }
+    c.restore();
+  }
+
+  if (live && progress >= 1) {
+    if (orbitFrontKey !== baseKey) {
+      orbitFrontKey = baseKey;
+      orbitFrontCache.width = Math.round(cw * cacheScale);
+      orbitFrontCache.height = Math.round(ch * cacheScale);
+      const fctx = orbitFrontCache.getContext("2d");
+      fctx.clearRect(0, 0, orbitFrontCache.width, orbitFrontCache.height);
+      fctx.save();
+      fctx.translate(orbitFrontCache.width / 2, orbitFrontCache.height / 2);
+      fctx.scale(cacheScale, cacheScale);
+      paintFront(fctx);
+      fctx.restore();
+    }
+    c.drawImage(orbitFrontCache, -cw / 2, -ch / 2, cw, ch);
+  } else {
+    paintFront(c);
+  }
 }
 
 // Keep a whole lyric in the foreground. The quieter lines move above and

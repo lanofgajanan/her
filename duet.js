@@ -269,11 +269,18 @@ function animatedGlyph(c, glyph, i, count, width, size, t, effect) {
         ? "#080809"
         : "#fff";
   } else if (effect === "blur") {
-    c.globalAlpha *= local;
-    c.translate(0, (1 - local) * size * 0.42);
-    const blurPx = local < 0.94 ? Math.min(8, (1 - local) * size * 0.09) : 0;
-    drawBlurredWord(c, glyph, 0, 0, size, c.font, c.fillStyle, blurPx);
-    return;
+    const rest = 1 - local;
+    c.translate(0, rest * size * 0.42);
+    if (local < 0.92) {
+      const spread = rest * size * 0.085;
+      const baseAlpha = c.globalAlpha;
+      c.globalAlpha = baseAlpha * local * 0.28;
+      c.fillText(glyph, -spread, -spread * 0.45, Math.max(1, width * 1.1));
+      c.fillText(glyph, spread, spread * 0.45, Math.max(1, width * 1.1));
+      c.globalAlpha = baseAlpha * local * 0.74;
+    } else {
+      c.globalAlpha *= local;
+    }
   }
   c.fillText(glyph, 0, 0, Math.max(1, width * 1.1));
 }
