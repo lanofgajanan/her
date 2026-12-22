@@ -141,7 +141,7 @@
           <label class="shape"
             >Edge fade<select id="shape">
               <option value="round">Round</option>
-              <option value="square">Square</option>
+              <option value="square" selected>Square</option>
             </select></label
           >
           <label
@@ -150,7 +150,7 @@
               type="range"
               min="0"
               max="35"
-              value="9"
+              value="5"
           /></label>
         </details>
         <details>
@@ -161,7 +161,7 @@
               type="range"
               min="65"
               max="210"
-              value="132"
+              value="154"
           /></label>
           <label
             >Brightness<input
@@ -169,7 +169,7 @@
               type="range"
               min="40"
               max="180"
-              value="110"
+              value="180"
           /></label>
           <label
             >Contrast<input
@@ -177,7 +177,7 @@
               type="range"
               min="40"
               max="200"
-              value="100"
+              value="200"
           /></label>
         </details>
         <button id="reset">Reset adjustments</button>
@@ -431,11 +431,11 @@
               <label for="filmEdge">Portrait edge
                 <select id="filmEdge">
                   <option value="round">Round blur</option>
-                  <option value="square">Square blur</option>
+                  <option value="square" selected>Square blur</option>
                 </select>
               </label>
               <label for="filmSoftness">Edge softness
-                <input id="filmSoftness" type="range" min="0" max="35" value="9" />
+                <input id="filmSoftness" type="range" min="0" max="35" value="5" />
               </label>
             </div>
             <div class="pair">
@@ -570,7 +570,7 @@
     <script src="render.js?v=film7"></script>
     <script src="duet.js?v=film7"></script>
     <script src="sky.js?v=film3"></script>
-    <script src="crop.js?v=film6"></script>
+    <script src="crop.js?v=film7"></script>
     <script src="app.js?v=film6"></script>
     <script src="film-codec.js?v=film3"></script>
     <script src="recorder.js?v=film3"></script>

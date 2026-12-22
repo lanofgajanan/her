@@ -71,13 +71,13 @@ function resetCrop() {
   const ratio =
     Math.min(photo.width, photo.height) / Math.max(photo.width, photo.height);
   $("area").min = Math.min(5, ratio * 20);
-  $("area").value = 100 * ratio;
+  $("area").value = 100;
   rasterize();
 }
 $("fit").onclick = () => {
   $("area").value = 100;
   $("shape").value = "square";
-  $("softness").value = 14;
+  $("softness").value = 5;
   $("x").value = $("y").value = 50;
   rasterize();
 };
@@ -89,7 +89,7 @@ $("fill").onclick = () => {
   rasterize();
 };
 $("reset").onclick = () => {
-  $("shape").value = "round";
+  $("shape").value = "square";
   resetCrop();
 };
 let cropRefresh = 0;
