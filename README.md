@@ -29,4 +29,6 @@ The renderer adapts [Split Text](https://reactbits.dev/text-animations/split-tex
 
 GitHub Pages serves the static editor at <https://lanofgajanan.github.io/her/> from the root of `main`. The proposal service runs separately on Realms at <https://gajanan.dev/her/>.
 
+Before running `npm run build`, set `FIREBASE_API_KEY` in the Git-ignored `.env` file at the project root or in the build environment. The Firebase Web API key is included in the browser bundle for Google sign-in.
+
 To run the proposal service, install Node.js 22.13 or newer and FFmpeg with `libmp3lame`, then run `npm ci`, `npm run build`, and `npm start`. Open <http://localhost:8787/her/>. Use `HER_ORIGIN` for the canonical public origin, `HER_BIND` and `HER_PORT` for the listen address, and `HER_DATA_DIR` for a persistent private directory outside the static site. Run a single service instance per data directory. Set `HER_TRUST_PROXY=1` only behind a trusted proxy that overwrites `X-Real-IP` and where clients cannot connect directly to the service. The [Realms configuration](deploy/) applies rate and connection limits to `/her/` and caps resources for the proposal service. Firebase Authentication verifies creator identities. Realms stores the media and proposal records.
