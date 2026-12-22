@@ -39,7 +39,7 @@ function paintCrop(frame) {
     photo.naturalHeight * view.scale,
   );
   const path = new Path2D();
-  if ($("shape").value === "square") path.rect(x, y, side, side);
+  if ($("shape").value === "square") path.roundRect(x, y, side, side, side * 0.16);
   else path.arc(x + side / 2, y + side / 2, side / 2, 0, 2 * Math.PI);
   const mask = new Path2D(path);
   mask.rect(0, 0, crop.width, crop.height);

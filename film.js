@@ -345,6 +345,7 @@
     revision++;
     recording?.abort();
     publishing?.abort();
+    motionFrame(performance.now());
   };
   studio.oncancel = (e) => {
     if (viewer || recording || publishing) e.preventDefault();

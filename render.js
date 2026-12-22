@@ -13,10 +13,21 @@ const uiAccent = getComputedStyle(document.documentElement)
 function toneEdgeFade(x, y, cols, rows, square, feather) {
   const nx = Math.abs((x + 0.5) / cols - 0.5);
   const ny = Math.abs((y + 0.5) / rows - 0.5);
-  const radius = square ? Math.max(nx, ny) : Math.hypot(nx, ny);
-  return feather
-    ? Math.max(0, Math.min(1, (0.5 - radius) / feather))
-    : Number(radius <= 0.5);
+  let radius;
+  if (square) {
+    // Rounded-square SDF gives a smooth cushion edge with no harsh corner crease.
+    const corner = 0.08;
+    const limit = 0.5 - corner;
+    const qx = Math.max(0, nx - limit),
+      qy = Math.max(0, ny - limit);
+    radius = limit + Math.hypot(qx, qy);
+  } else {
+    radius = Math.hypot(nx, ny);
+  }
+  const width = square ? Math.max(feather, 0.06) : feather;
+  if (!width) return Number(radius <= 0.5);
+  const t = Math.max(0, Math.min(1, (0.5 - radius) / width));
+  return t * t * (3 - 2 * t);
 }
 
 function sampleTones(image, frame, cols, rows, applyEdges = true) {
@@ -446,8 +457,10 @@ function moonrise(c, compact, tall) {
   c.save();
   c.translate(0, centerY);
   if ($("stars").checked) {
+    const square = $("shape").value === "square";
+    const rimRadius = radius * (square ? 0.96 : 1);
     // A thin lit edge with a gap where the title sits.
-    if (selectedSky() === "dusk") {
+    if (selectedSky() === "dusk" && !square) {
       glow(c, 0, 0, radius * 1.34, "#0a0716a0");
       c.save();
       c.lineWidth = 1;
@@ -468,26 +481,33 @@ function moonrise(c, compact, tall) {
         c.rotate(0.24 * side);
       }
       c.restore();
+    } else if (selectedSky() === "dusk") {
+      glow(c, 0, 0, radius * 1.34, "#0a0716a0");
     }
-    const rim = c.createLinearGradient(0, -radius, 0, radius);
+    const rim = c.createLinearGradient(0, -rimRadius, 0, rimRadius);
     rim.addColorStop(0, accent + "bb");
     rim.addColorStop(0.65, accent + "50");
     rim.addColorStop(1, accent + "00");
     c.strokeStyle = rim;
     c.lineWidth = 1.6;
     c.beginPath();
-    c.arc(0, 0, radius, 0.64 * Math.PI, 2.36 * Math.PI);
+    if (square)
+      c.roundRect(-rimRadius, -rimRadius, rimRadius * 2, rimRadius * 2, rimRadius * 0.16);
+    else c.arc(0, 0, rimRadius, 0.64 * Math.PI, 2.36 * Math.PI);
     c.stroke();
     c.lineWidth = 1;
     c.setLineDash([1.8, 8]);
     c.beginPath();
-    c.arc(0, 0, radius + 13, Math.PI * 0.86, Math.PI * 2.14);
+    const outer = rimRadius + 13;
+    if (square)
+      c.roundRect(-outer, -outer, outer * 2, outer * 2, outer * 0.17);
+    else c.arc(0, 0, outer, Math.PI * 0.86, Math.PI * 2.14);
     c.stroke();
     c.setLineDash([]);
     const angle = $("tilt").value === "curve" ? -0.69 : 0;
     for (const side of [-1, 1]) {
-      const x = side * radius * Math.cos(angle),
-        y = side * radius * Math.sin(angle);
+      const x = side * rimRadius * (square ? 0.96 : Math.cos(angle)),
+        y = side * rimRadius * (square ? -0.78 : Math.sin(angle));
       glow(c, x, y, 42, accent + "42");
       star(c, x, y, side === 1 ? 23 : 13, accent);
       star(c, x + side * 23, y - 16, 6, ink);

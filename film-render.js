@@ -32,7 +32,7 @@ function portraitLayer(packed, light) {
   return layer;
 }
 
-function filmText(c, text, center, width, height, size, family, color) {
+function filmText(c, text, center, width, height, size, family, color, progress = 1) {
   if (!text) return;
   let rows;
   // Keep the message readable at every aspect ratio, including unbroken text.
@@ -64,14 +64,47 @@ function filmText(c, text, center, width, height, size, family, color) {
     size -= 2;
   } while (true);
   c.fillStyle = color;
-  rows.forEach((row, i) =>
-    c.fillText(
-      row,
-      0,
-      center + (i - (rows.length - 1) / 2) * size * 1.13,
-      width,
-    ),
-  );
+  if (progress >= 1) {
+    rows.forEach((row, i) =>
+      c.fillText(
+        row,
+        0,
+        center + (i - (rows.length - 1) / 2) * size * 1.13,
+        width,
+      ),
+    );
+    return;
+  }
+  const rtl = /^[^\p{L}]*[\u0590-\u08ff]/u.test(text);
+  rows.forEach((row, rowIndex) => {
+    const rowY = center + (rowIndex - (rows.length - 1) / 2) * size * 1.13;
+    const rowProgress = clampMotion((progress - rowIndex * 0.14) / (1 - rowIndex * 0.14));
+    const words = row.split(/(\s+)/);
+    if (rtl) words.reverse();
+    const rowWidth = c.measureText(row).width;
+    const fit = Math.min(1, width / Math.max(1, rowWidth));
+    c.save();
+    c.translate(0, rowY);
+    c.scale(fit, Math.max(fit, 0.8));
+    let left = -rowWidth / 2;
+    words.forEach((word, i) => {
+      const w = c.measureText(word).width;
+      if (word.trim()) {
+        const order = words.length <= 1 ? 0 : i / (words.length - 1);
+        const wt = clampMotion((rowProgress - 0.34 * (rtl ? 1 - order : order)) / 0.66);
+        const smooth = 1 - (1 - wt) ** 3;
+        c.save();
+        c.globalAlpha *= smooth;
+        if (wt < 1) {
+          c.filter = `blur(${((1 - smooth) * size * 0.16).toFixed(2)}px)`;
+        }
+        c.fillText(word, left + w / 2, (1 - smooth) * size * 0.34);
+        c.restore();
+      }
+      left += w;
+    });
+    c.restore();
+  });
 }
 
 function filmTiming(data) {
@@ -117,21 +150,37 @@ function createFilmPainter(canvas, data, portraits) {
     if (data.sky === "dusk")
       glow(c, centerX, centerY, diameter * 0.65, "#0a0716a0");
     c.save();
-    c.translate(centerX, centerY);
+    const driftX = still ? 0 : Math.sin(t * 0.55) * diameter * 0.008;
+    const driftY = still ? 0 : Math.cos(t * 0.72) * diameter * 0.012;
+    const breath = still ? 0 : 0.5 + 0.5 * Math.sin(t * 0.9);
+    c.translate(centerX + driftX, centerY + driftY);
     const radius = diameter * 0.52;
     const shift = still ? 0 : 0.09 * Math.sin(t * 0.46);
+    if (squareEdge) {
+      // Soft blurred halo around the square frame
+      c.save();
+      c.filter = `blur(${Math.round(diameter * 0.042)}px)`;
+      c.strokeStyle = accent;
+      c.globalAlpha = 0.22 + 0.07 * breath;
+      c.lineWidth = diameter * 0.055;
+      c.beginPath();
+      c.roundRect(-radius * 0.94, -radius * 0.94, radius * 1.88, radius * 1.88, radius * 0.16);
+      c.stroke();
+      c.restore();
+    }
     if (data.stars) {
       c.save();
-      c.rotate(shift);
+      if (!squareEdge) c.rotate(shift);
+      else c.rotate(shift * 0.22);
       c.strokeStyle = accent + "aa";
       c.lineWidth = 1.6;
-      tracePortraitBorder(radius);
+      tracePortraitBorder(squareEdge ? radius * 0.95 : radius);
       c.setLineDash([2, 10]);
       c.strokeStyle = accent + "88";
-      tracePortraitBorder(radius + 16);
+      tracePortraitBorder((squareEdge ? radius * 0.95 : radius) + 16);
       for (const sign of [-1, 1]) {
         const x = sign * radius * (squareEdge ? 0.85 : Math.cos(0.72)),
-          y = -sign * radius * (squareEdge ? 0.94 : Math.sin(0.72));
+          y = -sign * radius * (squareEdge ? 0.92 : Math.sin(0.72));
         glow(c, x, y, 50, accent + "66");
         star(c, x, y, 24, accent);
         star(c, x + 24, y - 14, 8, ink);
@@ -142,13 +191,37 @@ function createFilmPainter(canvas, data, portraits) {
     const index = Math.min(portraits.length - 1, Math.floor(pos));
     const mix =
       index && !still ? ease(((pos - index) * slideDuration) / 0.55) : 1;
-    const size = diameter * (still ? 1 : 0.97 + 0.03 * ease(t / ending));
+    const size =
+      diameter *
+      (still ? 1 : (0.97 + 0.03 * ease(t / ending)) * (1 + 0.015 * Math.sin(t * 0.78)));
+    const sway = still ? 0 : 0.012 * Math.sin(t * 0.48);
+    c.save();
+    c.rotate(sway);
+    if (squareEdge) {
+      const clipHalf = size * 0.485;
+      c.beginPath();
+      c.roundRect(-clipHalf, -clipHalf, clipHalf * 2, clipHalf * 2, size * 0.085);
+      c.clip();
+    }
     if (mix < 1) {
       c.globalAlpha = 1 - mix;
       c.drawImage(portraits[index - 1], -size / 2, -size / 2, size, size);
     }
     c.globalAlpha = mix;
     c.drawImage(portraits[index], -size / 2, -size / 2, size, size);
+    if (squareEdge) {
+      c.save();
+      c.filter = `blur(${Math.round(size * 0.032)}px)`;
+      c.strokeStyle = data.paper;
+      c.globalAlpha = 0.55;
+      c.lineWidth = size * 0.07;
+      const half = size * 0.49;
+      c.beginPath();
+      c.roundRect(-half, -half, half * 2, half * 2, size * 0.09);
+      c.stroke();
+      c.restore();
+    }
+    c.restore();
     c.restore();
 
     const opening = t < intro,
@@ -159,15 +232,16 @@ function createFilmPainter(canvas, data, portraits) {
       : endingNow
         ? ending
         : Math.max(intro, cue?.[0] || 0);
-    const fade =
-      still || start === 0 || (!cue && !endingNow)
+    const lyricReveal =
+      still || (!cue && !opening && !endingNow)
         ? 1
-        : ease((t - start) / 0.45);
+        : clampMotion((t - start) / 0.78);
+    const fade = still ? 1 : ease(lyricReveal / 0.65);
     c.save();
-    c.translate(titleX, titleY + 12 * (1 - fade));
+    c.translate(titleX, titleY + 10 * (1 - fade));
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.globalAlpha = fade;
+    c.globalAlpha = Math.max(0.01, fade);
     const dedication = data.to ? "For " + data.to : "For you";
     if (endingNow) {
       filmText(
@@ -179,6 +253,7 @@ function createFilmPainter(canvas, data, portraits) {
         82,
         "Cormorant, serif",
         accent,
+        lyricReveal,
       );
       if (data.from)
         filmText(
@@ -190,8 +265,10 @@ function createFilmPainter(canvas, data, portraits) {
           46,
           "Caveat, cursive",
           ink,
+          clampMotion((lyricReveal - 0.22) / 0.78),
         );
     } else if (opening || !cue) {
+      const openReveal = still ? 1 : clampMotion(t / 0.85);
       filmText(
         c,
         dedication,
@@ -201,10 +278,21 @@ function createFilmPainter(canvas, data, portraits) {
         76,
         "Cormorant, serif",
         accent,
+        openReveal,
       );
-      filmText(c, data.note, 36, room, 195, 46, "Caveat, cursive", ink);
+      filmText(
+        c,
+        data.note,
+        36,
+        room,
+        195,
+        46,
+        "Caveat, cursive",
+        ink,
+        still ? 1 : clampMotion((t - 0.18) / 0.9),
+      );
     } else {
-      filmText(c, cue[1], 0, room, 260, 72, data.font, accent);
+      filmText(c, cue[1], 0, room, 260, 72, data.font, accent, lyricReveal);
     }
     c.restore();
     if (data.stars) loveMark(c, titleX, titleY - 176, accent);

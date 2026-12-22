@@ -195,7 +195,7 @@ modal.onclick = (e) => {
 modal.onclose = () => {
   cancelSearch();
   syncAtmosphere();
-  draw();
+  motionFrame(performance.now());
 };
 $("apply").onclick = () => {
   applyLyrics(lyricsInput.value);

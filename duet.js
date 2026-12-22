@@ -6,11 +6,19 @@ let reveal = 1,
   animation = 0;
 let textStart = 0,
   pixelStart = 0,
-  textDuration = 0;
+  textDuration = 0,
+  passiveTime = 0,
+  lastPassiveTick = 0;
 const clampMotion = (t) => Math.max(0, Math.min(1, t));
 
 function exporting() {
   return $("save").closest("dialog").open && !$("save").hidden;
+}
+function studioOpen() {
+  return Boolean($("studio")?.open);
+}
+function passiveActive() {
+  return !reducedMotion.matches && !exporting() && !document.hidden && !studioOpen();
 }
 function previewProgress(c) {
   return c.canvas === art && !exporting() ? reveal : 1;
@@ -38,6 +46,7 @@ function revealPhoto() {
 }
 function motionFrame(now) {
   cancelAnimationFrame(animation);
+  animation = 0;
   const still = reducedMotion.matches || exporting() || document.hidden;
   reveal =
     still || !lines.length || !textDuration || $("motion").value === "off"
@@ -47,8 +56,14 @@ function motionFrame(now) {
     still || !$("pixelReveal").checked || pixels === 1
       ? 1
       : clampMotion((now - pixelStart) / 900);
-  draw();
-  if (reveal < 1 || pixels < 1) animation = requestAnimationFrame(motionFrame);
+  const activeTransition = reveal < 1 || pixels < 1;
+  const passive = passiveActive();
+  if (activeTransition || !lastPassiveTick || now - lastPassiveTick >= 1000 / 28) {
+    passiveTime = now / 1000;
+    lastPassiveTick = now;
+    draw();
+  }
+  if (activeTransition || passive) animation = requestAnimationFrame(motionFrame);
 }
 reducedMotion.addEventListener("change", () => motionFrame(performance.now()));
 document.addEventListener("visibilitychange", () =>
@@ -65,32 +80,106 @@ function itemProgress(t, i, count) {
 // temporary canvas so the background and exports stay untouched.
 const tiles = document.createElement("canvas");
 tiles.width = tiles.height = 720;
+function drawSquareBlurFrame(c, cx, cy, size, breath) {
+  const half = size * 0.485;
+  const corner = size * 0.085;
+  const accent = $("highlight").value;
+  const paper = $("paper").value;
+  c.save();
+  c.translate(cx, cy);
+  // Soft blurred halo behind the square portrait edge
+  c.save();
+  c.filter = `blur(${Math.max(8, size * 0.045)}px)`;
+  c.strokeStyle = accent;
+  c.globalAlpha = 0.22 + 0.06 * breath;
+  c.lineWidth = size * 0.055;
+  c.beginPath();
+  c.roundRect(-half, -half, half * 2, half * 2, corner);
+  c.stroke();
+  c.restore();
+
+  // Frosted vignette blur along the outer square rim so ASCII edges melt smoothly
+  c.save();
+  c.filter = `blur(${Math.max(6, size * 0.032)}px)`;
+  c.strokeStyle = paper;
+  c.globalAlpha = 0.55;
+  c.lineWidth = size * 0.07;
+  c.beginPath();
+  c.roundRect(-half * 1.03, -half * 1.03, half * 2.06, half * 2.06, corner * 1.1);
+  c.stroke();
+  c.restore();
+
+  // Subtle luminous inner glass border
+  c.strokeStyle = accent;
+  c.globalAlpha = 0.32 + 0.08 * breath;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.roundRect(-half, -half, half * 2, half * 2, corner);
+  c.stroke();
+  c.restore();
+}
+
 function paintPortrait(c, x, y, size) {
-  if (pixels >= 1 || c.canvas !== art || exporting()) {
-    c.drawImage(portrait, x, y, size, size);
-    return;
+  const live = c.canvas === art && !exporting() && !reducedMotion.matches;
+  const t = live ? passiveTime || performance.now() / 1000 : 0;
+  const breath = live ? 0.5 + 0.5 * Math.sin(t * 0.85) : 0;
+  const driftX = live ? Math.sin(t * 0.52) * size * 0.007 : 0;
+  const driftY = live ? Math.cos(t * 0.68) * size * 0.011 : 0;
+  const scale = live ? 1 + 0.016 * Math.sin(t * 0.74) : 1;
+  const sway = live ? 0.011 * Math.sin(t * 0.43) : 0;
+  const cx = x + size / 2,
+    cy = y + size / 2;
+
+  c.save();
+  if (live) {
+    c.translate(cx + driftX, cy + driftY);
+    c.rotate(sway);
+    c.scale(scale, scale);
+    c.translate(-cx, -cy);
   }
-  const layer = tiles.getContext("2d");
-  layer.clearRect(0, 0, 720, 720);
-  layer.drawImage(portrait, 0, 0, 720, 720);
-  const random = starSequence(96);
-  layer.fillStyle = document.body.classList.contains("lightPaper")
-    ? "#313131"
-    : "#eeeeee";
-  for (let row = 0; row < 30; row++)
-    for (let col = 0; col < 30; col++) {
-      const distance = Math.hypot(row - 14.5, col - 14.5) / 21;
-      const t = (pixels - 0.48 * distance - 0.33 * random()) / 0.19;
-      if (t >= 1) continue;
-      const left = 24 * col,
-        top = 24 * row;
-      layer.clearRect(left, top, 24, 24);
-      if (t > 0 && distance < 0.83) {
-        layer.globalAlpha = 0.5 * Math.sin(Math.PI * t);
-        layer.fillRect(left, top, 23, 23);
+
+  const square = $("shape").value === "square";
+  let source = portrait;
+  if (pixels < 1 && c.canvas === art && !exporting()) {
+    const layer = tiles.getContext("2d");
+    layer.clearRect(0, 0, 720, 720);
+    layer.drawImage(portrait, 0, 0, 720, 720);
+    const random = starSequence(96);
+    layer.fillStyle = document.body.classList.contains("lightPaper")
+      ? "#313131"
+      : "#eeeeee";
+    for (let row = 0; row < 30; row++)
+      for (let col = 0; col < 30; col++) {
+        const distance = Math.hypot(row - 14.5, col - 14.5) / 21;
+        const p = (pixels - 0.48 * distance - 0.33 * random()) / 0.19;
+        if (p >= 1) continue;
+        const left = 24 * col,
+          top = 24 * row;
+        layer.clearRect(left, top, 24, 24);
+        if (p > 0 && distance < 0.83) {
+          layer.globalAlpha = 0.5 * Math.sin(Math.PI * p);
+          layer.fillRect(left, top, 23, 23);
+        }
       }
+    source = tiles;
+  }
+
+  if (square) {
+    c.save();
+    const clipHalf = size * 0.49;
+    c.beginPath();
+    c.roundRect(cx - clipHalf, cy - clipHalf, clipHalf * 2, clipHalf * 2, size * 0.085);
+    c.clip();
+    c.drawImage(source, x, y, size, size);
+    c.restore();
+    drawSquareBlurFrame(c, cx, cy, size, breath);
+  } else {
+    if (live) {
+      glow(c, cx, cy, size * (0.52 + 0.03 * breath), $("highlight").value + "18");
     }
-  c.drawImage(tiles, x, y, size, size);
+    c.drawImage(source, x, y, size, size);
+  }
+  c.restore();
 }
 
 function animatedGlyph(c, glyph, i, count, width, size, t, effect) {
@@ -263,9 +352,13 @@ function duet(c, compact, tall, background) {
     c.save();
     c.beginPath();
     c.rect(-700, -550, 1400, 1100);
-    c.moveTo(size * 0.48, 0);
-    if ($("shape").value === "round") c.arc(0, 0, size * 0.48, 0, Math.PI * 2);
-    else c.rect(-size / 2, -size / 2, size, size);
+    if ($("shape").value === "round") {
+      c.moveTo(size * 0.48, 0);
+      c.arc(0, 0, size * 0.48, 0, Math.PI * 2);
+    } else {
+      const half = size * 0.49;
+      c.roundRect(-half, -half, half * 2, half * 2, size * 0.085);
+    }
     c.clip("evenodd");
     // A fine loop runs behind the portrait and breaks at its silhouette.
     if (compact) c.scale(0.52, tall ? 1 : 0.78);
