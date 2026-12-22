@@ -11,7 +11,7 @@ function starSequence(seed) {
 }
 const skies = {
   original: ["Original", "#080809"],
-  deep: ["Starfield", "#05091a"],
+  deep: ["Starfield", "#081327"],
   crescent: ["Crescent", "#100e21"],
   nebula: ["Nebula", "#0b0716"],
   atlas: ["Star map", "#03171d"],
@@ -85,8 +85,8 @@ function sky(c, theme, paper, thumb = false) {
     return;
   }
   if (theme === "deep") {
-    glow(c, 0.17 * w, 0.12 * h, w * 0.52, "#193873b0");
-    glow(c, 0.93 * w, 0.87 * h, w * 0.43, "#38376faa");
+    glow(c, 0.78 * w, 0.18 * h, Math.max(w, h) * 0.65, "#27336faf");
+    glow(c, 0.14 * w, 0.77 * h, Math.max(w, h) * 0.62, "#08637094");
   }
   if (theme === "nebula") nebula(c, w, h);
   if (theme === "crescent") {
@@ -112,17 +112,17 @@ function sky(c, theme, paper, thumb = false) {
     c.restore();
   }
   const deep = theme === "deep";
-  const count = thumb ? 90 : theme === "original" ? 460 : deep ? 2450 : 870;
+  const count = thumb ? 90 : theme === "original" ? 460 : deep ? 1150 : 870;
   for (let i = 0; i < count; i++) {
     const x = rand() * w,
       y = rand() * h;
     const strength = rand() ** 5;
     const radius =
-      (thumb ? 6 : 1) * unit * (0.42 + strength * (deep ? 1.55 : 0.8));
+      (thumb ? 6 : 1) * unit * (0.42 + strength * (deep ? 1.1 : 0.8));
     const edge = Math.min(1, 0.1 + Math.hypot(x / w - 0.5, y / h - 0.5) * 1.65);
     c.globalAlpha =
       (0.21 + strength * 0.66) * edge * (theme === "original" ? 0.52 : 1);
-    if (strength > 0.965 && deep) glow(c, x, y, radius * 6, "#7ebfff90");
+    if (strength > 0.985 && deep) glow(c, x, y, radius * 6, "#7ebfff90");
     c.fillStyle = i % 6 ? "#fffffa" : "#a3ccff";
     c.beginPath();
     c.arc(x, y, radius, 0, 2 * Math.PI);
@@ -224,7 +224,7 @@ for (const [id, [label]] of Object.entries(skies)) {
   radio.type = "radio";
   radio.name = "sky";
   radio.value = id;
-  radio.defaultChecked = id === "original";
+  radio.defaultChecked = id === "deep";
   const preview = document.createElement("canvas");
   preview.width = 180;
   preview.height = 78;
@@ -233,7 +233,7 @@ for (const [id, [label]] of Object.entries(skies)) {
   $("skies").append(option);
 }
 
-// Lightweight 2D treatments of React Bits Galaxy and Aurora (David Haz).
+// Lightweight 2D treatments of React Bits Galaxy, Aurora and Threads (David Haz).
 // Keep the static sky cached and only update this transparent layer.
 const atmosphere = $("atmosphere");
 let skyTime = 0,
@@ -244,6 +244,46 @@ function skyEffect() {
     ? "off"
     : $("skyMotion").value;
 }
+// Keep the normalized pointer position when the export preview freezes.
+const threadPointer = { x: -1, y: -1 };
+window.addEventListener(
+  "pointermove",
+  (event) => {
+    if (skyEffect() !== "threads" || exporting()) return;
+    threadPointer.x = event.clientX / innerWidth;
+    threadPointer.y = event.clientY / innerHeight;
+  },
+  { passive: true },
+);
+function drawThreads(c, time, w, h, unit) {
+  const ribbons = w < h ? 14 : 22;
+  const color = $("highlight").value;
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(0.65, unit * 0.88);
+  // The bands hug opposite corners, leaving open space for the face.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < ribbons; i++) {
+      const u = i / (ribbons - 1);
+      c.globalAlpha = 0.06 + 0.25 * Math.sin(Math.PI * u) ** 2;
+      c.beginPath();
+      for (let j = 0; j <= 100; j++) {
+        const x = j / 100;
+        const wave = x * 7 + time * 0.33 + side * 1.2;
+        const spread = 0.06 * Math.sin(wave * 0.8 + time * 0.14) + 0.052;
+        const offset =
+          0.1 * Math.sin(wave + u * 0.85) +
+          0.028 * Math.sin(x * 11 - time * 0.45 + u);
+        const y = 0.5 + side * (0.38 + offset + spread * (u - 0.5));
+        const dx = (x - threadPointer.x) * w,
+          dy = (y - threadPointer.y) * h;
+        const d = Math.hypot(dx, dy) / unit;
+        const push = 75 * unit * Math.exp((-d * d) / 19000);
+        c.lineTo(x * w, y * h + push * Math.tanh(dy / (18 * unit)));
+      }
+      c.stroke();
+    }
+  }
+}
 function drawAtmosphere(c, time) {
   const effect = skyEffect();
   if (effect === "off") return;
@@ -251,7 +291,9 @@ function drawAtmosphere(c, time) {
     h = c.canvas.height,
     unit = Math.min(w, h) / 800;
   c.save();
-  if (effect === "galaxy") {
+  if (effect === "threads") {
+    drawThreads(c, time, w, h, unit);
+  } else if (effect === "galaxy") {
     const rand = starSequence(259);
     for (let i = 0; i < 195; i++) {
       const depth = (rand() + time * 0.018) % 1;

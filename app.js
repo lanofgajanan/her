@@ -123,7 +123,7 @@ function update() {
   ctx.clearRect(0, 0, 600, 72);
   for (let i = 0; i < 75; i++) {
     const h = 6 + Math.abs(Math.sin(i * 123.4) * Math.cos(i * 0.16)) * 54;
-    ctx.fillStyle = i <= fraction * 75 ? pink : "#777279";
+    ctx.fillStyle = i <= fraction * 75 ? uiAccent : "#76879f";
     ctx.beginPath();
     ctx.roundRect(i * 8, 36 - h / 2, 4, h, 2);
     ctx.fill();
@@ -252,8 +252,8 @@ function refreshStyle(preservePalette = false) {
   );
   if (wasLight !== document.body.classList.contains("lightPaper")) {
     if (!preservePalette) {
-      $("ink").value = wasLight ? "#eee7eb" : "#201829";
-      $("highlight").value = wasLight ? "#ffabc6" : "#8f1542";
+      $("ink").value = wasLight ? $("ink").defaultValue : "#101c30";
+      $("highlight").value = wasLight ? $("highlight").defaultValue : "#006356";
     }
     rasterize();
   }
@@ -267,13 +267,14 @@ $("styles").oninput = (event) => {
   }
   refreshStyle();
   if (["motion", "layout", "font"].includes(event.target.id)) animateLyrics();
+  if (event.target.id === "pixelReveal") revealPhoto();
 };
 $("resetStyle").onclick = () => {
   $("styles").reset();
   refreshStyle();
 };
 const looks = {
-  midnight: ["#101827", "#f2f5fa", "#70d6c6", "Arial, sans-serif"],
+  rose: ["#080809", "#eee7eb", "#ffabc6", "Cormorant, serif"],
   sepia: ["#211912", "#f6ebdd", "#f2b66d", "Georgia, serif"],
 };
 document.querySelectorAll("[data-look]").forEach(
@@ -285,10 +286,15 @@ document.querySelectorAll("[data-look]").forEach(
         ["paper", "ink", "highlight", "font"].forEach(
           (id, i) => ($(id).value = look[i]),
         );
-        $("tilt").value = "straight";
-        $("stars").checked = false;
-        $("styles").elements.sky.value = "solid";
-        $("typeSize").value = 82;
+        if (button.dataset.look === "rose") {
+          $("layout").value = "duet";
+          $("styles").elements.sky.value = "original";
+        } else {
+          $("tilt").value = "straight";
+          $("stars").checked = false;
+          $("styles").elements.sky.value = "solid";
+          $("typeSize").value = 82;
+        }
       }
       refreshStyle(true);
     }),
@@ -296,7 +302,15 @@ document.querySelectorAll("[data-look]").forEach(
 $("format").onchange = draw;
 $("margin").oninput = draw;
 $("donePhoto").onclick = () => modal.close();
-photo.onload = () => resetCrop();
+$("replayMotion").onclick = () => {
+  revealPhoto();
+  animateLyrics();
+};
+photo.onload = () => {
+  resetCrop();
+  revealPhoto();
+  animateLyrics();
+};
 photo.src = document.querySelector("#track img").src = samplePhoto;
 $("picture").onchange = async (e) => {
   const file = e.target.files[0];
@@ -316,6 +330,7 @@ $("picture").onchange = async (e) => {
   photo = next;
   document.querySelector("#track img").src = imageUrl;
   resetCrop();
+  revealPhoto();
 };
 function download(blob, name) {
   const a = document.createElement("a");

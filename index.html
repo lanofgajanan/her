@@ -6,7 +6,7 @@
     <title>her. — ASCII portraits in sound</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' fill='pink' font-size='24'%3E♥%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext y='20' fill='%2393f5d3' font-size='24'%3E♥%3C/text%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -88,7 +88,7 @@
         <input type="file" accept="image/*" id="picture" hidden />
         <canvas
           id="crop"
-          title="Drag to move the crop. Drag the pink dot to resize it."
+          title="Drag to move the crop. Drag the mint dot to resize it."
           width="660"
           height="344"
           aria-label="Drag the outline over your photo to position the portrait"
@@ -212,8 +212,8 @@
         <h2>Style</h2>
         <form id="styles">
           <div class="presets">
-            <button type="button" data-look="note">Note</button>
-            <button type="button" data-look="midnight">Midnight</button>
+            <button type="button" data-look="tide">Tide</button>
+            <button type="button" data-look="rose">Rose</button>
             <button type="button" data-look="sepia">Sepia</button>
           </div>
           <label class="shape"
@@ -227,6 +227,7 @@
           >
           <label class="shape"
             >Layout<select id="layout">
+              <option value="moonrise">Moonrise</option>
               <option value="duet">Duet</option>
               <option value="orbit">Orbit</option>
               <option value="auto">Classic</option>
@@ -237,26 +238,38 @@
           >
           <label class="shape"
             >Text motion<select id="motion">
+              <option value="split">Split Text</option>
+              <option value="type">Text Type</option>
+              <option value="shine">Shiny Text</option>
               <option value="blur">Blur Text</option>
               <option value="decrypt">Decrypted Text</option>
               <option value="off">None</option>
             </select></label
           >
+          <div class="motionControls">
+            <label class="check"
+              ><input type="checkbox" id="pixelReveal" checked />Pixel
+              reveal</label
+            >
+            <button type="button" id="replayMotion">Replay motion</button>
+          </div>
+          <small id="motionNote">Motion is off in your device settings.</small>
           <fieldset id="skies"><legend>Background</legend></fieldset>
           <label class="shape" id="skyOptions"
             >Sky motion<select id="skyMotion">
               <option value="off">Off</option>
               <option value="galaxy">Galaxy</option>
               <option value="aurora">Aurora</option>
+              <option value="threads">Threads</option>
             </select></label
           >
           <div class="swatches">
-            <label>Lyrics<input type="color" id="ink" value="#eee7eb" /></label>
+            <label>Lyrics<input type="color" id="ink" value="#eef5ff" /></label>
             <label
-              >Active line<input type="color" id="highlight" value="#ffabc6"
+              >Active line<input type="color" id="highlight" value="#93f5d3"
             /></label>
             <label
-              >Solid color<input type="color" id="paper" value="#080809"
+              >Solid color<input type="color" id="paper" value="#081327"
             /></label>
           </div>
           <label

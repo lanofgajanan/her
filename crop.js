@@ -45,7 +45,7 @@ function paintCrop(frame) {
   mask.rect(0, 0, crop.width, crop.height);
   c.fillStyle = "#080809bc";
   c.fill(mask, "evenodd");
-  c.strokeStyle = pink;
+  c.strokeStyle = uiAccent;
   c.lineWidth = 3;
   c.stroke(path);
   const handle = grip(frame);
@@ -57,10 +57,10 @@ function paintCrop(frame) {
     0,
     2 * Math.PI,
   );
-  c.fillStyle = pink;
+  c.fillStyle = uiAccent;
   c.fill();
   c.lineWidth = 3;
-  c.strokeStyle = "#19181b";
+  c.strokeStyle = "#111c31";
   c.stroke();
   $("areaValue").textContent = Number($("area").value) + "%";
 }

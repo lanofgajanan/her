@@ -1,31 +1,188 @@
-// Canvas adaptations of React Bits BlurText and DecryptedText by David Haz.
-// See React-Bits-LICENSE.md. Motion is preview-only, never baked into PNGs.
+// Canvas adaptations of React Bits text effects and Pixel Transition by David Haz.
+// See React-Bits-LICENSE.md. All timing is preview-only.
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let reveal = 1,
+  pixels = 1,
   animation = 0;
+let textStart = 0,
+  pixelStart = 0,
+  textDuration = 0;
+const clampMotion = (t) => Math.max(0, Math.min(1, t));
+
+function exporting() {
+  return $("save").closest("dialog").open && !$("save").hidden;
+}
+function previewProgress(c) {
+  return c.canvas === art && !exporting() ? reveal : 1;
+}
 function animateLyrics() {
-  cancelAnimationFrame(animation);
-  const motion = $("motion").value;
-  const start = performance.now();
   const interval = lines[current + 1]?.time - lines[current]?.time;
-  const duration = Math.min(
-    motion === "decrypt" ? 800 : 940,
+  const duration = {
+    decrypt: 800,
+    split: 1100,
+    shine: 1500,
+    type: 1300,
+    blur: 940,
+  };
+  textDuration = Math.min(
+    duration[$("motion").value] || 0,
     interval > 0 ? interval * 750 : Infinity,
   );
-  function tick(now) {
-    const off =
-      motion === "off" ||
-      reducedMotion.matches ||
-      $("layout").value !== "duet" ||
-      !lines.length ||
-      ($("save").closest("dialog").open && !$("save").hidden);
-    reveal = off ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
-    draw();
-    if (reveal < 1) animation = requestAnimationFrame(tick);
-  }
-  tick(start);
+  textStart = performance.now();
+  motionFrame(textStart);
+}
+function revealPhoto() {
+  pixelStart = performance.now();
+  pixels = 0;
+  motionFrame(pixelStart);
+}
+function motionFrame(now) {
+  cancelAnimationFrame(animation);
+  const still = reducedMotion.matches || exporting() || document.hidden;
+  reveal =
+    still || !lines.length || !textDuration || $("motion").value === "off"
+      ? 1
+      : clampMotion((now - textStart) / textDuration);
+  pixels =
+    still || !$("pixelReveal").checked || pixels === 1
+      ? 1
+      : clampMotion((now - pixelStart) / 900);
+  draw();
+  if (reveal < 1 || pixels < 1) animation = requestAnimationFrame(motionFrame);
+}
+reducedMotion.addEventListener("change", () => motionFrame(performance.now()));
+document.addEventListener("visibilitychange", () =>
+  motionFrame(performance.now()),
+);
+
+function itemProgress(t, i, count) {
+  const stagger = count > 1 ? 0.55 : 0;
+  const delay = count > 1 ? (stagger * i) / (count - 1) : 0;
+  return clampMotion((t - delay) / (1 - stagger));
 }
 
+// Never sample the original photo here. Mask the rasterized glyphs in a
+// temporary canvas so the background and exports stay untouched.
+const tiles = document.createElement("canvas");
+tiles.width = tiles.height = 720;
+function paintPortrait(c, x, y, size) {
+  if (pixels >= 1 || c.canvas !== art || exporting()) {
+    c.drawImage(portrait, x, y, size, size);
+    return;
+  }
+  const layer = tiles.getContext("2d");
+  layer.clearRect(0, 0, 720, 720);
+  layer.drawImage(portrait, 0, 0, 720, 720);
+  const random = starSequence(96);
+  layer.fillStyle = document.body.classList.contains("lightPaper")
+    ? "#313131"
+    : "#eeeeee";
+  for (let row = 0; row < 30; row++)
+    for (let col = 0; col < 30; col++) {
+      const distance = Math.hypot(row - 14.5, col - 14.5) / 21;
+      const t = (pixels - 0.48 * distance - 0.33 * random()) / 0.19;
+      if (t >= 1) continue;
+      const left = 24 * col,
+        top = 24 * row;
+      layer.clearRect(left, top, 24, 24);
+      if (t > 0 && distance < 0.83) {
+        layer.globalAlpha = 0.5 * Math.sin(Math.PI * t);
+        layer.fillRect(left, top, 23, 23);
+      }
+    }
+  c.drawImage(tiles, x, y, size, size);
+}
+
+function animatedGlyph(c, glyph, i, count, width, size, t, effect) {
+  const local = itemProgress(t, i, count);
+  if (effect === "split") {
+    const rest = 1 - local;
+    c.globalAlpha *= 1 - rest ** 3;
+    c.translate(
+      0,
+      size * (0.84 * rest ** 3 - 0.11 * Math.sin(Math.PI * local)),
+    );
+    c.rotate(-0.18 * rest);
+  } else if (effect === "type") {
+    if (t === 0) return;
+    const cursor = Math.floor(t * count);
+    if (i >= cursor) {
+      if (i === cursor && Math.floor(t * 9) % 3 !== 2)
+        c.fillRect(
+          -width / 2,
+          -size * 0.48,
+          Math.max(1, size * 0.036),
+          size * 0.96,
+        );
+      return;
+    }
+  } else if (effect === "decrypt" && i >= t * count) {
+    const pool = ".:/;+=*#%?@";
+    glyph = pool[(i * 7 + Math.floor(t * 17)) % pool.length];
+    c.globalAlpha *= 0.25 + 0.4 * t;
+  } else if (effect === "shine") {
+    const d = (i + 0.5) / count - (t * 1.5 - 0.25);
+    const glint = Math.exp(-d * d * 95);
+    c.globalAlpha *= 0.7 + 0.3 * Math.max(glint, t);
+    if (glint > 0.32)
+      c.fillStyle = document.body.classList.contains("lightPaper")
+        ? "#080809"
+        : "#fff";
+  } else if (effect === "blur") {
+    c.globalAlpha *= local;
+    c.translate(0, (1 - local) * size * 0.42);
+    if (local < 1)
+      c.filter =
+        "blur(" +
+        (1 - local) * size * 0.09 * Math.abs(c.getTransform().a) +
+        "px)";
+  }
+  c.fillText(glyph, 0, 0, Math.max(1, width * 1.1));
+}
+function animateRow(c, text, width, size, t, effect) {
+  if (effect === "shine") {
+    const center = (t * 1.6 - 0.8) * width;
+    const band = Math.max(size * 0.5, width * 0.23);
+    const gradient = c.createLinearGradient(center - band, 0, center + band, 0);
+    gradient.addColorStop(0, c.fillStyle);
+    gradient.addColorStop(
+      0.5,
+      document.body.classList.contains("lightPaper") ? "#050505" : "#fff",
+    );
+    gradient.addColorStop(1, c.fillStyle);
+    c.globalAlpha *= 0.65 + 0.35 * t;
+    c.fillStyle = gradient;
+    c.fillText(text, 0, 0);
+    return;
+  }
+  const rtl = /^[^\p{L}]*[\u0590-\u08ff]/u.test(text);
+  const joined = /[\u0590-\u0fff\u1780-\u17ff]/u.test(text);
+  const parts = joined
+    ? text.split(/(\s+)/)
+    : graphemes
+      ? Array.from(graphemes.segment(text), (s) => s.segment)
+      : Array.from(text);
+  if (joined && effect === "decrypt") effect = "split";
+  let left = -width / 2;
+  if (rtl) parts.reverse();
+  parts.forEach((part, i) => {
+    const w = c.measureText(part).width;
+    c.save();
+    c.translate(left + w / 2, 0);
+    animatedGlyph(
+      c,
+      part,
+      rtl ? parts.length - 1 - i : i,
+      parts.length,
+      w,
+      size,
+      t,
+      effect,
+    );
+    c.restore();
+    left += w;
+  });
+}
 // Match the incoming and outgoing text widths before animating, so that
 // changing glyphs never move an adjacent word.
 function movingRow(c, text, x, y, size, room, progress) {
@@ -38,27 +195,8 @@ function movingRow(c, text, x, y, size, room, progress) {
   const effect = $("motion").value;
   if (progress >= 1 || effect === "off") {
     c.fillText(text, 0, 0);
-  } else if (effect === "decrypt" && !/[\u0590-\u0fff]/u.test(text)) {
-    const chars = graphemes
-      ? Array.from(graphemes.segment(text), (s) => s.segment)
-      : Array.from(text);
-    const pool = ".:/;+=*#%?@";
-    let left = -width / 2;
-    chars.forEach((ch, i) => {
-      const w = c.measureText(ch).width;
-      const unlocked = i < progress * chars.length;
-      if (ch.trim()) {
-        const symbol = pool[(i * 7 + Math.floor(progress * 17)) % pool.length];
-        c.globalAlpha = unlocked ? 1 : 0.25 + 0.4 * progress;
-        c.fillText(
-          unlocked ? ch : symbol,
-          left + w / 2,
-          0,
-          Math.max(1, w * 1.05),
-        );
-      }
-      left += w;
-    });
+  } else if (effect !== "blur") {
+    animateRow(c, text, width, size, progress, effect);
   } else {
     const words = text.split(/(\s+)/);
     let left = -width / 2;
@@ -136,6 +274,10 @@ function duet(c, compact, tall, background) {
       c.scale(side, side);
       c.strokeStyle = accent;
       c.globalAlpha = 0.45;
+      if (progress < 1) {
+        c.setLineDash([820, 820]);
+        c.lineDashOffset = 820 * (1 - progress) ** 2;
+      }
       c.lineWidth = 1.15;
       c.beginPath();
       c.moveTo(216, -83);
@@ -143,13 +285,19 @@ function duet(c, compact, tall, background) {
       c.bezierCurveTo(279, -189, 397, -66, 639, -205);
       c.stroke();
       c.globalAlpha = 1;
-      star(c, 516, -153, 14, accent);
+      star(
+        c,
+        516,
+        -153,
+        14 * (1 + 0.45 * Math.sin(Math.PI * progress)),
+        accent,
+      );
       star(c, 539, -173, 6, ink);
       c.restore();
     }
     c.restore();
   }
-  c.drawImage(portrait, -size / 2, -size / 2, size, size);
+  paintPortrait(c, -size / 2, -size / 2, size);
   if (!n) {
     c.restore();
     return;
@@ -201,7 +349,11 @@ function duet(c, compact, tall, background) {
     rows.forEach((line, i) => {
       bottom = anchor + (i - (rows.length - 1) / 2) * leading;
       const delay = (side === 1 ? 0.25 : 0) + i * 0.09;
-      const t = Math.min(1, Math.max(0, (progress - delay) / 0.66));
+      // One typing cursor advances through the two phrases in reading order.
+      const t =
+        $("motion").value === "type"
+          ? clampMotion((progress * 2 - (side === 1 ? 1 : 0)) * rows.length - i)
+          : clampMotion((progress - delay) / 0.66);
       span = movingRow(c, line, x, bottom, px, room, t);
     });
     if (active && $("underline").checked) {

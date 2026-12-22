@@ -6,7 +6,9 @@ let ascii = "",
   photo = new Image();
 let lines = [],
   current = 0;
-const pink = "#ffabc6";
+const uiAccent = getComputedStyle(document.documentElement)
+  .getPropertyValue("--accent")
+  .trim();
 
 function rasterize() {
   if (!photo.naturalWidth) return;
@@ -120,9 +122,13 @@ function verse(c, text, x, y, width, angle, active, opacity, rowHeight = 100) {
     );
   } else size = Math.min(size, (size * width) / length);
   c.font = size + "px " + $("font").value;
-  parts.forEach((part, i) =>
-    c.fillText(part, 0, (i - (parts.length - 1) / 2) * size, width),
-  );
+  const progress = active ? previewProgress(c) : 1;
+  parts.forEach((part, i) => {
+    const y = (i - (parts.length - 1) / 2) * size;
+    if (progress < 1) movingRow(c, part, 0, y, size, width, progress);
+    else c.fillText(part, 0, y, width);
+  });
+  c.globalAlpha *= progress;
   if (active && text && $("underline").checked) {
     const half = Math.min(width, c.measureText(parts[0]).width) * 0.38;
     const bottom = size * (parts.length > 1 ? 1.12 : 0.68);
@@ -207,6 +213,8 @@ function arcText(c, path, text, center, room, size, active) {
   let s = center - span / 2;
   c.shadowColor = $("paper").value;
   c.shadowBlur = 5 * c.getTransform().a;
+  const progress = active ? previewProgress(c) : 1;
+  const effect = $("motion").value;
   glyphs.forEach((glyph, i) => {
     const step = widths[i] * fit;
     const p = path.at(s + step / 2);
@@ -214,7 +222,18 @@ function arcText(c, path, text, center, room, size, active) {
     c.translate(p.x, p.y);
     c.rotate(p.angle);
     c.scale(fit, Math.max(fit, 0.72));
-    c.fillText(glyph, 0, 0);
+    if (progress < 1)
+      animatedGlyph(
+        c,
+        glyph,
+        c.direction === "rtl" ? glyphs.length - 1 - i : i,
+        glyphs.length,
+        widths[i],
+        size,
+        progress,
+        joined && effect === "decrypt" ? "split" : effect,
+      );
+    else c.fillText(glyph, 0, 0);
     c.restore();
     s += step + gap * fit;
   });
@@ -298,7 +317,7 @@ function orbit(c, compact, tall, background) {
   }
   c.rotate(-tilt);
   c.imageSmoothingQuality = "high";
-  c.drawImage(portrait, -size / 2, -size / 2 - (compact ? 0 : 27), size, size);
+  paintPortrait(c, -size / 2, -size / 2 - (compact ? 0 : 27), size);
   c.rotate(tilt);
   if (n) {
     const activeWidth = front.length * (sparse ? 0.78 : 0.49);
@@ -369,6 +388,118 @@ function orbit(c, compact, tall, background) {
   c.restore();
 }
 
+// Keep a whole lyric in the foreground. The quieter lines move above and
+// below the portrait when there isn't space in the side margins.
+function moonrise(c, compact, tall) {
+  const ink = $("ink").value,
+    accent = $("highlight").value;
+  const spacing = Number($("spacing").value) / 100;
+  const scale = Number($("typeSize").value) / 100;
+  const family = $("font").value;
+  const size =
+    ((compact ? (tall ? 570 : 430) : 502) * $("portraitSize").value) / 100;
+  const centerY = !lines.length ? 0 : compact ? (tall ? -82 : -60) : -69;
+  const progress = previewProgress(c);
+  const radius = size * 0.514;
+  c.save();
+  c.translate(0, centerY);
+  if ($("stars").checked) {
+    // A thin lit edge with a gap where the title sits.
+    const rim = c.createLinearGradient(0, -radius, 0, radius);
+    rim.addColorStop(0, accent + "bb");
+    rim.addColorStop(0.65, accent + "50");
+    rim.addColorStop(1, accent + "00");
+    c.strokeStyle = rim;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.arc(0, 0, radius, 0.64 * Math.PI, 2.36 * Math.PI);
+    c.stroke();
+    c.lineWidth = 1;
+    c.setLineDash([1.8, 8]);
+    c.beginPath();
+    c.arc(0, 0, radius + 13, Math.PI * 0.86, Math.PI * 2.14);
+    c.stroke();
+    c.setLineDash([]);
+    const angle = $("tilt").value === "curve" ? -0.69 : 0;
+    for (const side of [-1, 1]) {
+      const x = side * radius * Math.cos(angle),
+        y = side * radius * Math.sin(angle);
+      glow(c, x, y, 42, accent + "42");
+      star(c, x, y, side === 1 ? 23 : 13, accent);
+      star(c, x + side * 23, y - 16, 6, ink);
+    }
+  }
+  c.imageSmoothingQuality = "high";
+  paintPortrait(c, -size / 2, -size / 2, size);
+  c.restore();
+  if (!lines.length) return;
+  c.save();
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  const lyric = (offset) =>
+    lines[(current + offset + lines.length) % lines.length].text;
+  const display = /Cormorant|Caveat/.test(family);
+  const text = lyric(0);
+  const room = compact ? 694 : 1060;
+  const desired =
+    (display ? 1 : 0.8) * (compact ? (tall ? 68 : 58) : 78) * scale;
+  c.font = desired + "px " + family;
+  const rows =
+    c.measureText(text).width > room * 1.26
+      ? dividePhrase(text, true).filter(Boolean)
+      : [text];
+  const totalHeight = compact ? (tall ? 164 : 120) : 140;
+  const px = Math.min(
+    desired,
+    totalHeight / (1 + (rows.length - 1) * spacing),
+    (desired * room) / Math.max(1, ...rows.map((t) => c.measureText(t).width)),
+  );
+  const base = compact ? (tall ? 322 : 241) : 249;
+  const leading = px * spacing;
+  c.fillStyle = accent;
+  let width = 0;
+  rows.forEach((line, i) => {
+    const y = base + (i - (rows.length - 1) / 2) * leading;
+    const t =
+      $("motion").value === "type"
+        ? clampMotion(progress * rows.length - i)
+        : clampMotion((progress - i * 0.15) / (1 - i * 0.15));
+    width = movingRow(c, line, 0, y, px, room, t);
+  });
+  if ($("underline").checked) {
+    const y = base + ((rows.length - 1) * leading) / 2 + px * 0.68;
+    const half = Math.min(width * 0.37, 180) * progress;
+    const shine = c.createLinearGradient(-half, 0, half, 0);
+    shine.addColorStop(0, accent + "00");
+    shine.addColorStop(0.5, accent);
+    shine.addColorStop(1, accent + "00");
+    c.fillStyle = shine;
+    c.fillRect(-half, y, 2 * half, 1.6);
+  }
+  c.fillStyle = ink;
+  c.globalAlpha = 0.72;
+  for (const side of [-1, 1]) {
+    if (lines.length < (side === 1 ? 2 : 3)) continue;
+    const x = compact ? 0 : side * 464;
+    const y = compact
+      ? side * (tall ? 471 : 366)
+      : centerY + ($("tilt").value === "curve" ? side * 40 : 0) * spacing;
+    const limit = compact ? 635 : 292;
+    const fontSize =
+      (compact ? 33 : 34) * (display ? 1 : 0.83) * Math.min(scale, 1.14);
+    c.font = fontSize + "px " + family;
+    const value = lyric(side);
+    const parts =
+      c.measureText(value).width > limit * 1.18
+        ? dividePhrase(value).filter(Boolean)
+        : [value];
+    parts.forEach((part, i) =>
+      c.fillText(part, x, y + (i - (parts.length - 1) / 2) * fontSize, limit),
+    );
+  }
+  c.restore();
+}
+
 function compose(canvas, background = false) {
   const c = canvas.getContext("2d");
   const tall = canvas.height > canvas.width * 1.38;
@@ -382,37 +513,47 @@ function compose(canvas, background = false) {
   const spacing = $("spacing").value / 100;
   const compact = canvas.height >= canvas.width * 0.82;
   const width =
-    layout === "duet"
+    layout === "moonrise"
       ? compact
         ? 760
-        : 1340
-      : layout === "orbit"
+        : 1280
+      : layout === "duet"
         ? compact
-          ? 780
-          : 1200
-        : !stacked
-          ? 1200
-          : tall
-            ? 620
-            : 760;
+          ? 760
+          : 1340
+        : layout === "orbit"
+          ? compact
+            ? 780
+            : 1200
+          : !stacked
+            ? 1200
+            : tall
+              ? 620
+              : 760;
   const height =
-    layout === "duet"
+    layout === "moonrise"
       ? compact
         ? tall
           ? 1060
-          : 830
-        : 660
-      : layout === "orbit"
+          : 840
+        : 720
+      : layout === "duet"
         ? compact
           ? tall
-            ? 950
-            : 800
+            ? 1060
+            : 830
           : 660
-        : !stacked
-          ? 660
-          : tall
-            ? 960
-            : 800;
+        : layout === "orbit"
+          ? compact
+            ? tall
+              ? 950
+              : 800
+            : 660
+          : !stacked
+            ? 660
+            : tall
+              ? 960
+              : 800;
   c.save();
   c.clearRect(0, 0, canvas.width, canvas.height);
   if (background) {
@@ -424,6 +565,11 @@ function compose(canvas, background = false) {
     (background ? 1 - $("margin").value / 100 : 1);
   c.translate(canvas.width / 2, canvas.height / 2);
   c.scale(scale, scale);
+  if (layout === "moonrise") {
+    moonrise(c, compact, tall);
+    c.restore();
+    return;
+  }
   if (layout === "duet") {
     duet(c, compact, tall, background);
     c.restore();
@@ -437,7 +583,7 @@ function compose(canvas, background = false) {
   const size =
     ((!stacked ? 570 : tall ? 504 : 412) * $("portraitSize").value) / 100;
   c.imageSmoothingQuality = "high";
-  c.drawImage(portrait, -size / 2, -size / 2, size, size);
+  paintPortrait(c, -size / 2, -size / 2, size);
   if (solo && lines.length)
     verse(
       c,

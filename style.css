@@ -11,10 +11,12 @@
 }
 :root {
   color-scheme: dark;
-  --pink: #ffabc6;
+  --accent: #93f5d3;
+  --panel: #111c31;
+  --muted: #b9c9df;
   --line: #ffffff20;
-  background: #080809;
-  color: #faf8f9;
+  background: #081327;
+  color: #f1f6ff;
   font:
     15px Arial,
     sans-serif;
@@ -48,11 +50,11 @@ h1 {
   margin: 0;
 }
 h1 span {
-  color: var(--pink);
+  color: var(--accent);
 }
 h1 svg {
   width: 36px;
-  stroke: var(--pink);
+  stroke: var(--accent);
   stroke-width: 3;
   vertical-align: top;
   margin: 1px 0 0 9px;
@@ -88,7 +90,7 @@ button {
     color 0.2s;
 }
 button:hover {
-  color: var(--pink);
+  color: var(--accent);
   background: #ffffff0c;
 }
 nav {
@@ -98,8 +100,8 @@ nav button {
   padding: 0 16px;
 }
 .accent {
-  background: var(--pink);
-  color: #201117;
+  background: var(--accent);
+  color: #06231f;
   font-weight: 600;
 }
 nav .accent {
@@ -107,7 +109,7 @@ nav .accent {
   padding: 0 21px;
 }
 .accent:hover {
-  background: #ffd1df;
+  background: #c6ffeb;
   color: black;
 }
 main {
@@ -131,7 +133,7 @@ footer {
   padding: 14px 22px 14px 14px;
   border: 1px solid var(--line);
   border-radius: 24px;
-  background: #161517e8;
+  background: #0e1b32f2;
   gap: 24px;
   width: min(760px, 80vw);
 }
@@ -154,7 +156,7 @@ small {
   overflow: hidden;
 }
 small {
-  color: #aaa5a9;
+  color: var(--muted);
   margin-top: 6px;
   font-size: 13px;
 }
@@ -174,13 +176,13 @@ small {
   width: 34px;
 }
 #play {
-  background: white;
+  background: var(--accent);
   color: black;
   width: 46px;
   height: 46px;
 }
 #play:hover {
-  background: var(--pink);
+  background: #c6ffeb;
 }
 .controls svg {
   fill: currentColor;
@@ -192,7 +194,7 @@ small {
   flex: 1;
 }
 time {
-  color: #bdb7bc;
+  color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -213,7 +215,7 @@ time {
   opacity: 0;
 }
 .wave:focus-within {
-  outline: 1px solid var(--pink);
+  outline: 1px solid var(--accent);
 }
 #focus {
   position: absolute;
@@ -238,7 +240,7 @@ time {
   opacity: 0.4;
 }
 dialog {
-  background: #19181b;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 24px;
   padding: 26px;
@@ -275,12 +277,12 @@ textarea {
   margin: 6px 0;
 }
 select {
-  background: #29282b;
+  background: #1a2941;
 }
 input,
 summary {
   cursor: pointer;
-  accent-color: var(--pink);
+  accent-color: var(--accent);
 }
 input[type="range"] {
   padding: 0;
@@ -289,7 +291,7 @@ label,
 p,
 output {
   display: block;
-  color: #ccc5ca;
+  color: var(--muted);
   line-height: 1.5;
   font-size: 14px;
   margin-top: 14px;
@@ -304,7 +306,7 @@ textarea {
 }
 summary,
 output {
-  color: var(--pink);
+  color: var(--accent);
 }
 
 .shape,
@@ -359,7 +361,7 @@ output {
 }
 .lyrics-result span {
   font-size: 13px;
-  color: #bdb7bc;
+  color: var(--muted);
 }
 .lyrics-result time {
   grid-column: 2;
@@ -536,16 +538,16 @@ body:has(dialog[open] :is(#photo, #design, #save):not([hidden])) main {
 .presets button {
   padding: 4px;
 }
-[data-look="midnight"] {
+[data-look="rose"] {
   background: #101827;
-  color: #70d6c6;
+  color: #ffabc6;
 }
 [data-look="sepia"] {
   background: #211912;
   color: #f2b66d;
 }
-[data-look="note"] {
-  color: var(--pink);
+[data-look="tide"] {
+  color: var(--accent);
 }
 .check {
   display: flex;
@@ -572,14 +574,14 @@ dialog section {
 dialog h2 {
   position: sticky;
   top: 0;
-  background: #19181b;
+  background: var(--panel);
   z-index: 1;
   padding-bottom: 8px;
   margin-bottom: 8px;
 }
 #close {
   z-index: 2;
-  background: #19181b;
+  background: var(--panel);
 }
 
 body:has(dialog[open] #save:not([hidden])) main {
@@ -618,13 +620,13 @@ body:has(dialog[open] #save:not([hidden])) main {
 }
 .lightPaper h1 span,
 .lightPaper h1 svg {
-  color: #9a224b;
+  color: #006356;
   stroke: currentColor;
 }
 #crop {
   display: block;
   width: 100%;
-  background: #0b0a0d;
+  background: #060d19;
   border-radius: 12px;
   touch-action: none;
   cursor: grab;
@@ -644,7 +646,7 @@ body:has(dialog[open] #save:not([hidden])) main {
 }
 #areaValue {
   float: right;
-  color: var(--pink);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 #photo details {
@@ -665,7 +667,7 @@ body:has(dialog[open] #save:not([hidden])) main {
   justify-content: space-between;
   position: sticky;
   top: 0;
-  background: #19181b;
+  background: var(--panel);
   z-index: 2;
   padding-bottom: 4px;
 }
@@ -675,7 +677,7 @@ body:has(dialog[open] #save:not([hidden])) main {
 }
 #donePhoto {
   width: auto;
-  color: var(--pink);
+  color: var(--accent);
   background: none;
   border: 0;
   font-weight: 600;
@@ -684,8 +686,33 @@ body:has(dialog[open] #save:not([hidden])) main {
 dialog:has(#photo:not([hidden])) #close {
   display: none;
 }
-#styles:has(#layout option:not([value="duet"]):checked) label:has(#motion) {
+.motionControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.motionControls .check {
+  margin: 0;
+}
+#replayMotion {
+  width: auto;
+  padding: 8px 14px;
+  height: 38px;
+  color: var(--accent);
+}
+#motionNote {
   display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #motionNote {
+    display: block;
+  }
+  .motionControls,
+  #styles label:has(#motion) {
+    display: none;
+  }
 }
 
 #sky,
@@ -708,7 +735,7 @@ dialog:has(#photo:not([hidden])) #close {
 #skies legend {
   padding: 0;
   margin-bottom: 8px;
-  color: #ccc5ca;
+  color: var(--muted);
   font-size: 14px;
 }
 #skies label {
@@ -733,10 +760,10 @@ dialog:has(#photo:not([hidden])) #close {
   margin: 0;
 }
 #skies label:has(:checked) {
-  color: var(--pink);
+  color: var(--accent);
 }
 #skies :checked + canvas {
-  outline: 2px solid var(--pink);
+  outline: 2px solid var(--accent);
 }
 #skies :focus-visible + canvas {
   outline: 2px dashed white;
@@ -771,5 +798,72 @@ body:has(dialog[open] #save:not([hidden])) #atmosphere {
   body:has(dialog[open] :is(#design, #photo):not([hidden]))
     :is(#sky, #atmosphere) {
     height: 45svh;
+  }
+}
+
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+button:active {
+  opacity: 0.8;
+}
+button {
+  min-height: 44px;
+}
+.controls button,
+#mute,
+#focus,
+#close {
+  min-width: 44px;
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  nav button,
+  nav .accent {
+    font-size: 12px;
+  }
+  .player {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+  #play {
+    width: 44px;
+    height: 44px;
+  }
+  main {
+    min-height: 340px;
+  }
+  #focus {
+    bottom: 95%;
+  }
+  footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 400px) and (orientation: portrait) {
+  .player {
+    column-gap: 0;
+    padding-inline: 10px;
+    width: 94vw;
+  }
+  #track {
+    gap: 6px;
+  }
+  #track img {
+    height: 36px;
+  }
+  #track strong {
+    font-size: 12px;
+  }
+  #track small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  #track img {
+    display: none;
   }
 }
