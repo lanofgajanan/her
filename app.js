@@ -34,7 +34,7 @@ document
 const modal = document.querySelector("dialog");
 const song = $("song"),
   lyricsInput = $("words");
-let demoUrl = "orbit.mp3";
+let demoUrl = "orbit.mp3?v=ncs1";
 // Static servers without byte ranges need a blob for seeking.
 if (location.protocol === "file:") song.src = demoUrl;
 else
@@ -47,27 +47,48 @@ else
     .catch(() => {
       if (!audioUrl) song.src = demoUrl;
     });
-const original = `I missed my stop on purpose
-You had the window seat
-One earbud each
-Your knee against my knee
-The left one kept cutting out
-You held the wire just so
-I knew the song by heart
-I let you sing it wrong
-One more stop
-One more song
-You asked me where I lived
-I pointed back up the road
-You laughed into my sleeve
-And took your ticket out
-Three stops back
-You’d missed yours too`;
+const original = `[00:10.50]Hold me close 'til I get up
+[00:13.20]Time is barely on our side
+[00:17.40]I don't wanna waste what's left
+[00:21.70]The storms we chase are leading us
+[00:24.40]And love is all we'll ever trust, yeah
+[00:28.50]No, I don't wanna waste what's left
+[00:32.80]And on and on we'll go
+[00:38.20]Through the wastelands, through the highways
+[00:41.00]'Til my shadow turns to sun rays
+[00:43.80]And on and on we'll go
+[00:49.30]Through the wastelands, through the highways
+[00:52.20]And on and on we'll go
+[01:17.20]On we'll go
+[01:22.40]Finding life along the way
+[01:25.20]Melodies we haven't played
+[01:29.40]No, I don't want no rest
+[01:33.50]Echoing around these walls
+[01:36.40]Fighting to create a song
+[01:40.60]I don't wanna miss a beat
+[01:44.60]And on and on we'll go
+[01:50.10]Through the wastelands, through the highways
+[01:53.00]'Til my shadow turns to sun rays
+[01:55.70]And on and on we'll go
+[02:01.30]Through the wastelands, through the highways
+[02:04.20]And on and on we'll go
+[02:28.80]And we'll grow in number
+[02:31.50]Fueled by thunder, see the horizon
+[02:36.20]Turn us to thousands
+[02:39.80]And we'll grow in number
+[02:42.60]Fueled by thunder, see the horizon
+[02:47.20]Turn us to thousands
+[02:51.00]And on and on we'll go
+[02:56.40]Through the wastelands, through the highways
+[02:59.20]'Til my shadow turns to sun rays
+[03:02.00]And on and on we'll go
+[03:07.60]Through the wastelands, through the highways
+[03:10.40]And on and on we'll go`;
 let timed = false,
   audioUrl,
   imageUrl,
   lyricsRequestController;
-const duration = () => (Number.isFinite(song.duration) ? song.duration : 64);
+const duration = () => (Number.isFinite(song.duration) ? song.duration : 207);
 function parseSyncedLyrics(source) {
   const offset =
     Number(source.match(/\[offset:([+-]?\d+)\]/i)?.[1] || 0) / 1000;
@@ -230,8 +251,8 @@ function changeSong(file) {
   song.src = audioUrl || demoUrl;
   $("title").textContent = file
     ? file.name.replace(/\.[^.]+$/, "")
-    : "One More Stop";
-  $("artist").textContent = file ? "Local audio" : "her. original";
+    : "On & On";
+  $("artist").textContent = file ? "Local audio" : "Cartoon, Jéja · NCS";
   if (!file) applyLyrics(original);
   modal.close();
 }
